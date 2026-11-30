@@ -1,0 +1,21 @@
+{
+  "name": "@uniwiki/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UniWiki 서버·프론트 공통 모듈 (Markdown 렌더링·정화 규칙, 상수, 제목 규칙)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./markdown": "./src/markdown.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "markdown-it": "^15.0.3"
+  },
+  "devDependencies": {
+    "dompurify": "^3.5.0",
+    "jsdom": "^27.0.0"
+  }
+}

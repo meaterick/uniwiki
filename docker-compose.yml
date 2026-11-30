@@ -1,0 +1,22 @@
+# 로컬 개발용 MySQL 8.4. 사용: docker compose up -d mysql
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: uniwiki_dev
+      MYSQL_USER: uniwiki
+      MYSQL_PASSWORD: devpass
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --ngram-token-size=2
+      - --innodb-ft-enable-stopword=OFF
+    ports:
+      - '127.0.0.1:3306:3306'
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./deploy/mysql/dev-init.sql:/docker-entrypoint-initdb.d/dev-init.sql:ro
+
+volumes:
+  mysql-data:

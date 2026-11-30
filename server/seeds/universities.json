@@ -1,0 +1,10 @@
+[
+  { "slug": "snu", "name": "서울대학교", "shortName": "서울대", "themePrimary": "#1d3f73", "themeSecondary": "#7fa6d6", "themePattern": "grid", "tagline": "관악캠퍼스 학교생활 정보", "monogram": "SNU", "sortOrder": 10 },
+  { "slug": "yonsei", "name": "연세대학교", "shortName": "연세대", "themePrimary": "#17407e", "themeSecondary": "#9db8e3", "themePattern": "diagonal", "tagline": "신촌·국제캠퍼스 학교생활 정보", "monogram": "YS", "sortOrder": 20 },
+  { "slug": "korea", "name": "고려대학교", "shortName": "고려대", "themePrimary": "#8b1d2c", "themeSecondary": "#e2a3ab", "themePattern": "dots", "tagline": "안암·세종캠퍼스 학교생활 정보", "monogram": "KU", "sortOrder": 30 },
+  { "slug": "kaist", "name": "한국과학기술원", "shortName": "KAIST", "themePrimary": "#1b5ba8", "themeSecondary": "#8cc0ea", "themePattern": "waves", "tagline": "대전캠퍼스 학교생활 정보", "monogram": "KA", "sortOrder": 40 },
+  { "slug": "skku", "name": "성균관대학교", "shortName": "성대", "themePrimary": "#2c6a3c", "themeSecondary": "#a9d0a0", "themePattern": "grid", "tagline": "인문사회·자연과학캠퍼스 학교생활 정보", "monogram": "SKK", "sortOrder": 50 },
+  { "slug": "hanyang", "name": "한양대학교", "shortName": "한양대", "themePrimary": "#0e4a84", "themeSecondary": "#88b6dd", "themePattern": "dots", "tagline": "서울·ERICA캠퍼스 학교생활 정보", "monogram": "HY", "sortOrder": 60 },
+  { "slug": "pnu", "name": "부산대학교", "shortName": "부산대", "themePrimary": "#145a9e", "themeSecondary": "#7cc3d8", "themePattern": "waves", "tagline": "장전·밀양·양산캠퍼스 학교생활 정보", "monogram": "PNU", "sortOrder": 70 },
+  { "slug": "knu", "name": "경북대학교", "shortName": "경북대", "themePrimary": "#a3131c", "themeSecondary": "#e7a6a0", "themePattern": "diagonal", "tagline": "대구·상주캠퍼스 학교생활 정보", "monogram": "KNU", "sortOrder": 80 }
+]
