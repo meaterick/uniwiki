@@ -1,0 +1,27 @@
+{
+  "name": "@uniwiki/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "UniWiki 프론트엔드 (React)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/graduate": "^5.3.0",
+    "@fontsource/hahmlet": "^5.3.0",
+    "@fontsource/ibm-plex-sans-kr": "^5.3.0",
+    "@uniwiki/shared": "0.1.0",
+    "diff": "^9.0.0",
+    "dompurify": "^3.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^7.18.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "vite": "^8.4.0"
+  }
+}

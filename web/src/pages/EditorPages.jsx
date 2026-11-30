@@ -1,0 +1,492 @@
+// 새 문서 만들기 · 문서 편집
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import {
+  DOC_TYPE_LABELS,
+  GENERAL_GUIDELINES,
+  LIMITS,
+  PROFESSOR_GUIDELINES,
+  PROFESSOR_TEMPLATE,
+  TITLE_ERROR_MESSAGES,
+  documentPath,
+  extractMediaIds,
+  normalizeTitle,
+  validateTitle,
+} from '@uniwiki/shared';
+import { api } from '../api.js';
+import { useAuth, useToast } from '../app-state.jsx';
+import { storage, useApi, useDocumentTitle } from '../hooks.js';
+import { timeAgo } from '../format.js';
+import { Editor } from '../components/Editor.jsx';
+import { DiffView } from '../components/DiffView.jsx';
+import { ErrorState, FieldError, Loading, UniversityStrip, themeStyle } from '../components/ui.jsx';
+
+const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function useDraft(key, snapshot, enabled) {
+  const [offer, setOffer] = useState(null);
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!key || checked.current) return;
+    checked.current = true;
+    const draft = storage.get(key);
+    if (draft && Date.now() - draft.savedAt < DRAFT_TTL_MS) setOffer(draft);
+    else if (draft) storage.remove(key);
+  }, [key]);
+  useEffect(() => {
+    if (!key || !enabled) return undefined;
+    const timer = setTimeout(() => storage.set(key, { ...snapshot, savedAt: Date.now() }), 800);
+    return () => clearTimeout(timer);
+  }, [key, enabled, JSON.stringify(snapshot)]); // eslint-disable-line react-hooks/exhaustive-deps
+  return {
+    offer,
+    dismiss: () => setOffer(null),
+    clear: () => {
+      storage.remove(key);
+      setOffer(null);
+    },
+  };
+}
+
+function Guidelines({ type }) {
+  const items = type === 'PROFESSOR' ? PROFESSOR_GUIDELINES : GENERAL_GUIDELINES;
+  return (
+    <details className="aside-box" open={type === 'PROFESSOR'}>
+      <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+        {type === 'PROFESSOR' ? '교수 문서 작성 안내' : '작성 안내'}
+      </summary>
+      <ul className="guidelines" style={{ marginTop: 10 }}>
+        {items.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+        <li>
+          <Link to="/help/markdown" target="_blank" rel="noopener">
+            문서 작성법(Markdown) 보기
+          </Link>
+        </li>
+      </ul>
+    </details>
+  );
+}
+
+function FilteredNotice({ result }) {
+  const lines = [...new Set(result.filterMatches?.filter((m) => !m.field).map((m) => m.line) ?? [])];
+  const inSummary = result.filterMatches?.some((m) => m.field === 'summary');
+  const where = [lines.length ? `${lines.join(', ')}번째 줄` : null, inSummary ? '편집 요약' : null].filter(Boolean).join(', ');
+  return (
+    <div className="notice" role="alert">
+      <p>
+        <strong>r{result.revisionNumber}을 저장했지만 지금은 회원님만 볼 수 있어요.</strong> 욕설 필터에 걸린 표현이 있습니다
+        {where ? `(${where})` : ''}. 그 부분을 고쳐 다시 저장하면 공개됩니다.
+      </p>
+      {result.publicRevisionId ? <p>다른 사람에게는 기존 공개본이 그대로 보입니다.</p> : null}
+    </div>
+  );
+}
+
+function SaveBar({ summary, onSummary, onSave, onCancel, busy, disabled, fieldError, saveLabel = '저장' }) {
+  return (
+    <div className="sheet" style={{ padding: 16 }}>
+      <div className="field" style={{ marginBottom: 12 }}>
+        <label htmlFor="summary">편집 요약 (선택)</label>
+        <input
+          id="summary"
+          className="input"
+          maxLength={LIMITS.SUMMARY_MAX}
+          placeholder="무엇을 바꿨는지 짧게 적어 주세요. 예: 시험기간 운영 시간 추가"
+          value={summary}
+          onChange={(e) => onSummary(e.target.value)}
+          aria-invalid={Boolean(fieldError)}
+        />
+        <FieldError message={fieldError} />
+      </div>
+      <div className="btn-row">
+        <button className="btn btn--primary" type="button" onClick={onSave} disabled={busy || disabled}>
+          {busy ? '저장하는 중…' : saveLabel}
+        </button>
+        <button className="btn btn--quiet" type="button" onClick={onCancel}>
+          취소
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LoginOrVerify({ university }) {
+  const { user } = useAuth();
+  const location = useLocation();
+  return (
+    <div className="container narrow">
+      <div className="notice" style={{ marginTop: 32 }}>
+        {user ? (
+          <p>
+            이 문서는 {university.name} 학생 인증을 마친 회원만 편집할 수 있어요. <Link to={`/account/verify?u=${university.id}`}>학생 인증하기</Link>
+          </p>
+        ) : (
+          <p>
+            편집하려면 <Link to={`/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`}>로그인</Link>이 필요해요.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function describeSaveError(error) {
+  if (error.status === 401) return '로그인이 끊겼습니다. 다시 로그인한 뒤 저장해 주세요. 작성한 내용은 이 브라우저에 임시 저장되어 있습니다.';
+  if (error.code === 'WRITE_FORBIDDEN') return '이 대학 학생 인증을 마친 회원만 저장할 수 있습니다.';
+  return error.message;
+}
+
+// ---------------------------------------------------------------------------
+
+export function NewDocumentPage() {
+  const { univ } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const { loading: authLoading } = useAuth();
+  const university = useApi(`/api/universities/${encodeURIComponent(univ)}`);
+  const initialType = params.get('type') === 'PROFESSOR' ? 'PROFESSOR' : 'GENERAL';
+  const [title, setTitle] = useState(params.get('title') ?? '');
+  const [type, setType] = useState(initialType);
+  const [markdown, setMarkdown] = useState(initialType === 'PROFESSOR' ? PROFESSOR_TEMPLATE : '');
+  const [summary, setSummary] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [message, setMessage] = useState(null);
+  const [existing, setExisting] = useState(null);
+  const touched = markdown.trim() !== '' && markdown !== PROFESSOR_TEMPLATE;
+  const draft = useDraft(`uniwiki:draft:new:${univ}`, { title, type, markdown, summary }, touched);
+  useDocumentTitle('새 문서');
+
+  if (university.error) return <ErrorState error={university.error} />;
+  if (!university.data || authLoading) return <Loading />;
+  const u = university.data;
+  if (!u.viewer.isMember) return <LoginOrVerify university={u} />;
+
+  function changeType(next) {
+    setType(next);
+    if (next === 'PROFESSOR' && !markdown.trim()) setMarkdown(PROFESSOR_TEMPLATE);
+    if (next === 'GENERAL' && markdown === PROFESSOR_TEMPLATE) setMarkdown('');
+  }
+
+  async function save() {
+    const normalized = normalizeTitle(title);
+    const titleError = validateTitle(normalized);
+    if (titleError) {
+      setErrors({ title: TITLE_ERROR_MESSAGES[titleError] });
+      return;
+    }
+    setBusy(true);
+    setErrors({});
+    setMessage(null);
+    setExisting(null);
+    try {
+      const result = await api.post(`/api/universities/${u.slug}/documents`, {
+        title: normalized,
+        type,
+        markdown,
+        summary: summary || null,
+        attachmentIds: extractMediaIds(markdown),
+      });
+      draft.clear();
+      const path = documentPath(u.slug, result.title);
+      if (result.visibility === 'PUBLIC') {
+        toast('문서를 만들었습니다.');
+        navigate(path);
+      } else {
+        navigate(`${path}/edit?from=${result.revisionId}`, { state: { filtered: result } });
+      }
+    } catch (error) {
+      if (error.code === 'DOCUMENT_EXISTS') setExisting(error.details);
+      else if (error.code === 'VALIDATION_ERROR') setErrors(error.fields);
+      else setMessage(describeSaveError(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={themeStyle(u)}>
+      <UniversityStrip university={u} />
+      <div className="container stack" style={{ marginTop: 24 }}>
+        <div className="page-head" style={{ margin: 0 }}>
+          <h1>새 문서 만들기</h1>
+        </div>
+        {draft.offer && (
+          <div className="notice">
+            <p>{timeAgo(draft.offer.savedAt)}에 쓰다 만 문서가 이 브라우저에 있습니다.</p>
+            <div className="btn-row">
+              <button
+                className="btn btn--small"
+                type="button"
+                onClick={() => {
+                  setTitle(draft.offer.title ?? '');
+                  setType(draft.offer.type ?? 'GENERAL');
+                  setMarkdown(draft.offer.markdown ?? '');
+                  setSummary(draft.offer.summary ?? '');
+                  draft.dismiss();
+                }}
+              >
+                이어서 쓰기
+              </button>
+              <button className="btn btn--small btn--quiet" type="button" onClick={draft.clear}>
+                지우기
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="grid-2">
+          <div className="field" style={{ margin: 0 }}>
+            <label htmlFor="title">문서 제목</label>
+            <input
+              id="title"
+              className="input"
+              value={title}
+              maxLength={LIMITS.TITLE_MAX}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="예: 중앙도서관"
+              aria-invalid={Boolean(errors.title)}
+              aria-describedby="title-hint"
+            />
+            <p className="field__hint" id="title-hint">
+              제목은 만든 뒤 바꿀 수 없어요. / ? # % 같은 기호는 쓸 수 없습니다.
+            </p>
+            <FieldError message={errors.title} />
+          </div>
+          <fieldset className="field" style={{ margin: 0, border: 0, padding: 0 }}>
+            <legend className="field__label" style={{ fontWeight: 600, marginBottom: 6 }}>
+              문서 종류
+            </legend>
+            <div className="tabs" role="radiogroup">
+              {['GENERAL', 'PROFESSOR'].map((value) => (
+                <button key={value} type="button" role="radio" aria-checked={type === value} aria-selected={type === value} onClick={() => changeType(value)}>
+                  {DOC_TYPE_LABELS[value]}
+                </button>
+              ))}
+            </div>
+            <FieldError message={errors.type} />
+          </fieldset>
+        </div>
+        <Guidelines type={type} />
+        {existing && (
+          <div className="notice notice--error" role="alert">
+            <p>
+              <strong>같은 제목의 문서가 이미 있습니다.</strong> 작성한 내용은 이 화면에 그대로 있으니, 기존 문서를 편집해 내용을 더해 주세요.
+            </p>
+            <Link className="btn btn--small" to={`${documentPath(u.slug, existing.title)}/edit`}>
+              기존 문서 편집하기
+            </Link>
+          </div>
+        )}
+        {message && (
+          <p className="notice notice--error" role="alert">
+            {message}
+          </p>
+        )}
+        <Editor value={markdown} onChange={setMarkdown} universitySlug={u.slug} error={errors.markdown || errors.attachmentIds} />
+        <SaveBar
+          summary={summary}
+          onSummary={setSummary}
+          onSave={save}
+          onCancel={() => navigate(`/u/${u.slug}`)}
+          busy={busy}
+          fieldError={errors.summary}
+          saveLabel="문서 만들기"
+        />
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function EditPage() {
+  const { univ, title } = useParams();
+  const [params] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const from = params.get('from') ? Number(params.get('from')) : null;
+  const docRequest = useApi(`/api/universities/${encodeURIComponent(univ)}/documents/by-title/${encodeURIComponent(title)}`);
+  const doc = docRequest.data;
+  const baseId = from ?? doc?.revision?.id ?? doc?.ownPendingRevision?.id ?? null;
+  const baseRequest = useApi(doc && baseId ? `/api/documents/${doc.id}/revisions/${baseId}` : null);
+
+  const [form, setForm] = useState(null);
+  const [initialMarkdown, setInitialMarkdown] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [message, setMessage] = useState(null);
+  const [filtered, setFiltered] = useState(location.state?.filtered ?? null);
+  const [conflict, setConflict] = useState(null);
+  const draftKey = doc ? `uniwiki:draft:doc:${doc.id}` : null;
+  const dirty = Boolean(form && form.markdown !== initialMarkdown);
+  const draft = useDraft(draftKey, form ?? {}, dirty);
+  useDocumentTitle(doc ? `${doc.title} 편집` : '편집');
+
+  useEffect(() => {
+    if (form || !doc) return;
+    if (baseId && !baseRequest.data) return;
+    const markdown = baseRequest.data?.revision.markdown ?? '';
+    setInitialMarkdown(markdown);
+    setForm({ markdown, summary: '', baseRevisionId: baseId, expectedPublicRevisionId: doc.publicRevisionId ?? null });
+  }, [doc, baseId, baseRequest.data, form]);
+
+  if (docRequest.error) return <ErrorState error={docRequest.error} />;
+  if (baseRequest.error) return <ErrorState error={baseRequest.error} />;
+  if (!doc || !form) return <Loading />;
+  if (!doc.viewer.canEdit) return <LoginOrVerify university={doc.university} />;
+
+  const path = documentPath(doc.university.slug, doc.title);
+  const update = (changes) => setForm((prev) => ({ ...prev, ...changes }));
+
+  async function save() {
+    setBusy(true);
+    setErrors({});
+    setMessage(null);
+    try {
+      const result = await api.patch(`/api/documents/${doc.id}`, {
+        baseRevisionId: form.baseRevisionId,
+        expectedPublicRevisionId: form.expectedPublicRevisionId,
+        markdown: form.markdown,
+        summary: form.summary || null,
+        attachmentIds: extractMediaIds(form.markdown),
+      });
+      draft.clear();
+      if (result.visibility === 'PUBLIC') {
+        toast(`r${result.revisionNumber}을 저장했습니다.`);
+        navigate(path);
+        return;
+      }
+      setFiltered(result);
+      setInitialMarkdown(form.markdown);
+      update({ baseRevisionId: result.revisionId });
+      window.scrollTo(0, 0);
+    } catch (error) {
+      if (error.code === 'REVISION_CONFLICT') {
+        const currentId = error.details?.currentPublicRevisionId;
+        let current = null;
+        if (currentId) {
+          try {
+            current = (await api.get(`/api/documents/${doc.id}/revisions/${currentId}`)).revision;
+          } catch {
+            current = null;
+          }
+        }
+        setConflict({ currentId: currentId ?? null, current });
+        window.scrollTo(0, 0);
+      } else if (error.code === 'VALIDATION_ERROR') {
+        setErrors(error.fields);
+        if (!Object.keys(error.fields).length) setMessage(error.message);
+      } else {
+        setMessage(describeSaveError(error));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={themeStyle(doc.university)}>
+      <UniversityStrip university={doc.university} />
+      <div className="container stack" style={{ marginTop: 24 }}>
+        <div className="page-head" style={{ margin: 0 }}>
+          <h1>{doc.title} 편집</h1>
+          <p>
+            {from && from !== doc.revision?.id
+              ? `회원님만 볼 수 있는 r${baseRequest.data?.revision.number}을 고치고 있어요.`
+              : doc.revision
+                ? `현재 공개본 r${doc.revision.number}을 고치고 있어요.`
+                : '아직 공개본이 없는 문서예요.'}{' '}
+            <Link to={path}>문서로 돌아가기</Link>
+          </p>
+        </div>
+
+        {filtered && <FilteredNotice result={filtered} />}
+
+        {conflict && (
+          <div className="notice notice--error stack" role="alert">
+            <p>
+              <strong>편집하는 동안 다른 사람이 문서를 먼저 고쳤습니다.</strong> 회원님이 쓴 내용은 편집기에 그대로 있어요. 아래에서
+              최신 공개본과 비교한 뒤, 필요한 내용을 합쳐서 다시 저장해 주세요.
+            </p>
+            {conflict.current && (
+              <DiffView oldText={conflict.current.markdown} newText={form.markdown} oldLabel={`최신 공개본 r${conflict.current.number}`} newLabel="내 편집" />
+            )}
+            <div className="btn-row">
+              <button
+                className="btn btn--primary btn--small"
+                type="button"
+                onClick={() => {
+                  update({ baseRevisionId: conflict.currentId ?? form.baseRevisionId, expectedPublicRevisionId: conflict.currentId });
+                  setConflict(null);
+                }}
+              >
+                최신 공개본 기준으로 이어서 편집
+              </button>
+              {conflict.current && (
+                <button
+                  className="btn btn--small"
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm('내가 쓴 내용을 버리고 최신 공개본으로 다시 시작할까요?')) return;
+                    update({ markdown: conflict.current.markdown, baseRevisionId: conflict.currentId, expectedPublicRevisionId: conflict.currentId });
+                    setInitialMarkdown(conflict.current.markdown);
+                    setConflict(null);
+                  }}
+                >
+                  최신 공개본으로 다시 시작
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {draft.offer && draft.offer.markdown !== form.markdown && (
+          <div className="notice">
+            <p>{timeAgo(draft.offer.savedAt)}에 이 문서를 편집하다 저장하지 않은 내용이 이 브라우저에 있습니다.</p>
+            <div className="btn-row">
+              <button
+                className="btn btn--small"
+                type="button"
+                onClick={() => {
+                  update({ markdown: draft.offer.markdown, summary: draft.offer.summary ?? '' });
+                  draft.dismiss();
+                }}
+              >
+                그 내용 불러오기
+              </button>
+              <button className="btn btn--small btn--quiet" type="button" onClick={draft.clear}>
+                지우기
+              </button>
+            </div>
+          </div>
+        )}
+
+        <Guidelines type={doc.type} />
+        {message && (
+          <p className="notice notice--error" role="alert">
+            {message}
+          </p>
+        )}
+        <Editor
+          value={form.markdown}
+          onChange={(markdown) => update({ markdown })}
+          universitySlug={doc.university.slug}
+          error={errors.markdown || errors.attachmentIds || errors.baseRevisionId}
+        />
+        <SaveBar
+          summary={form.summary}
+          onSummary={(summary) => update({ summary })}
+          onSave={save}
+          onCancel={() => navigate(path)}
+          busy={busy}
+          disabled={Boolean(conflict)}
+          fieldError={errors.summary}
+        />
+      </div>
+    </div>
+  );
+}
