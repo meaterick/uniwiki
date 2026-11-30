@@ -1,0 +1,11 @@
+# /etc/systemd/system/uniwiki-backup.service — DB 전체 백업 후 Object Storage 업로드
+[Unit]
+Description=UniWiki daily database backup
+After=mysql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/uniwiki/ops.env
+ExecStart=/srv/uniwiki/app/deploy/scripts/backup-db.sh
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,35 @@
+# /etc/mysql/mysql.conf.d/zz-uniwiki.cnf
+# 1GB·1코어 서버에서 Node·Nginx와 함께 쓰기 위한 메모리 절약 설정.
+# 메모리가 더 큰 서버(예: Ampere A1 6GB 이상)라면 innodb_buffer_pool_size를 늘린다.
+[mysqld]
+bind_address = 127.0.0.1
+mysqlx = OFF
+skip_name_resolve = ON
+
+character_set_server = utf8mb4
+collation_server = utf8mb4_0900_ai_ci
+
+# 메모리
+performance_schema = OFF
+innodb_buffer_pool_size = 192M
+innodb_log_buffer_size = 8M
+innodb_redo_log_capacity = 128M
+max_connections = 40
+table_open_cache = 400
+table_definition_cache = 400
+thread_cache_size = 8
+tmp_table_size = 16M
+max_heap_table_size = 16M
+key_buffer_size = 8M
+sort_buffer_size = 1M
+join_buffer_size = 1M
+
+# 한국어 전문 검색(ngram 2글자). 불용어 목록은 쓰지 않는다(마이그레이션도 세션에서 끈다).
+ngram_token_size = 2
+innodb_ft_enable_stopword = OFF
+
+# 이미지 처리본(최대 3MB)을 BLOB으로 넣는다
+max_allowed_packet = 64M
+
+# 이진 로그: 3일 보관(일일 백업 이후 시점 복구가 필요할 때 사용)
+binlog_expire_logs_seconds = 259200

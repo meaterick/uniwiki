@@ -1,0 +1,8 @@
+# /etc/systemd/system/uniwiki-diskcheck.service — 디스크 사용량 경보
+[Unit]
+Description=Check disk usage for UniWiki
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/uniwiki/ops.env
+ExecStart=/srv/uniwiki/app/deploy/scripts/disk-check.sh

@@ -1,0 +1,10 @@
+# /etc/systemd/system/uniwiki-diskcheck.timer — 15분마다
+[Unit]
+Description=Check disk usage every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,2 +1,98 @@
-# uniwiki
--
+# UniWiki
+
+대학별 학교생활 정보를 학생들이 함께 쓰고 고치는 위키입니다. 누구나 여러 대학의 공개 문서를 볼 수 있고,
+학생 인증을 마친 회원은 자기 대학의 일반·교수 문서를 만들고 고칠 수 있습니다.
+
+- 명세서: [docs/development-spec.md](docs/development-spec.md)
+- 결정 기록(인터뷰 확정 사항·기본값·미정 항목): [docs/decisions.md](docs/decisions.md)
+- **서버에서 할 일(OCI 배포·운영)**: [docs/server-setup.md](docs/server-setup.md)
+- API: [docs/api.md](docs/api.md)
+
+## 구성
+
+| 폴더 | 내용 |
+| --- | --- |
+| `shared/` | 서버·화면 공통: Markdown 렌더링·정화 규칙(문서와 미리보기가 같은 규칙), 제목·영상 규칙, 상수 |
+| `server/` | Node.js(Express 5) API, MySQL 마이그레이션, 서비스 로직, 통합 테스트 |
+| `web/` | React 19 + Vite 화면 |
+| `deploy/` | Nginx·systemd·MySQL·logrotate 설정, 백업·복원·로그 이관·경보·배포 스크립트 |
+| `scripts/` | 개발 실행, 브라우저 종단 점검, 오픈소스 라이선스 목록 생성 |
+
+주요 기능(첫 공개 범위):
+
+- **대학별 문서**: 홈·목록·문서 조회, 같은 제목도 대학마다 따로 있습니다.
+- **편집**: Markdown 편집기와 같은 규칙의 미리보기. 이미지 붙여넣기·끌어놓기, YouTube 임베드를 지원합니다.
+- **이력**: 최초 버전부터 보관합니다. 동시 편집은 409로 막고 입력을 보존합니다. 비교와 복원을 할 수 있습니다.
+- **욕설 필터**: 걸리면 작성자만 보는 버전으로 저장하고, 마지막 공개본을 계속 보여 줍니다.
+- **신고**: 버전별 3건(개인정보·명예훼손은 1건)이 모이면 운영자 검토로 넘어갑니다. 숨김 조치에는 근거를 기록합니다.
+- **가입·인증**: Google 로그인으로 가입하고 학생 인증(증빙 암호화 보관, 심사 직후 삭제)을 거칩니다. 여러 대학 소속과 신분 배지를 지원합니다.
+- **검색**: MySQL ngram 기반 한국어 검색. 대학 범위를 고를 수 있고 공개본만 찾습니다.
+
+## 로컬 개발
+
+필요: Node.js 22.12 이상, MySQL 8(로컬 설치 또는 Docker)
+
+```bash
+npm install
+```
+
+MySQL을 Docker로 띄우는 경우(개발 DB `uniwiki_dev`와 테스트 DB `uniwiki_test`가 만들어집니다):
+
+```bash
+docker compose up -d mysql
+```
+
+설정 파일을 만들고, Docker를 쓰면 `.env`에서 소켓 줄을 지우고 TCP 줄(`DB_HOST`·`DB_SSL=true`)을 켭니다:
+
+```bash
+cp .env.example .env
+```
+
+스키마·대학 목록·예시 데이터:
+
+```bash
+npm run migrate && npm run seed && npm run seed:dev
+```
+
+API(:3000)와 화면(:5173)을 함께 실행:
+
+```bash
+npm run dev
+```
+
+http://localhost:5173 을 엽니다. `.env`의 `DEV_LOGIN=true`면 로그인 화면에 **개발용 로그인**이 보입니다.
+예시 계정은 다음과 같습니다(운영 환경에서는 켤 수 없습니다).
+
+- `student@example.com`: 서울대 재학생
+- `freshman@example.com`: 서울대·고려대 합격생
+- `admin@example.com`: 운영자
+
+## 테스트
+
+```bash
+npm test
+```
+
+- `shared` 단위 테스트(렌더링·XSS 정화·제목·영상 규칙)
+- `server` 통합 테스트: 실제 MySQL에 스키마를 새로 만들고 명세의 인수 기준(W-01~W-05, M-01, M-02)과 12절 출시 검증 시나리오를 확인합니다.
+- 테스트 DB 접속값은 `TEST_DB_*` 환경 변수로 바꿉니다(`server/test/helpers.js`). 기본값은 로컬 소켓의 `uniwiki_test`입니다.
+- Docker MySQL이면 다음처럼 실행합니다:
+
+```bash
+TEST_DB_SOCKET= TEST_DB_HOST=127.0.0.1 TEST_DB_SSL=true npm test
+```
+
+브라우저 종단 점검(Playwright)은 개발 서버를 띄운 상태에서 실행합니다:
+
+```bash
+E2E_BASE_URL=http://localhost:5173 npm run test:e2e
+```
+
+GitHub Actions(`.github/workflows/ci.yml`)가 PR마다 테스트와 빌드를 돌립니다.
+
+## 협업 규칙(명세 2절)
+
+- 기능은 GitHub Issues로 관리하고 PR로 병합합니다. PR에는 변경 목적과 확인 방법을 적습니다.
+- 마이그레이션은 `server/migrations/NNNN_이름.sql`로 추가하고, PR에 되돌리는 방법(백업 복원 필요 여부)을 적습니다.
+- 의존성을 바꾸면 `npm run licenses`로 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)와 사이트의 오픈소스 고지를 갱신합니다.
+- 실제 가입 증빙, 회원 데이터, 서비스 비밀값은 AI 도구에 넣지 않습니다.

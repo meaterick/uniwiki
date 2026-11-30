@@ -1,0 +1,11 @@
+# /etc/systemd/system/uniwiki-logship.timer — 매시간(실패하면 다음 실행 때 다시 시도)
+[Unit]
+Description=Ship UniWiki logs hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

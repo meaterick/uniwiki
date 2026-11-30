@@ -1,0 +1,11 @@
+# /etc/systemd/system/uniwiki-backup.timer — 매일 03:30(한국 시간)
+[Unit]
+Description=Run UniWiki database backup daily
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Seoul
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

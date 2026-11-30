@@ -1,0 +1,33 @@
+# /etc/logrotate.d/uniwiki — 앱 로그(접근·오류·감사)와 Nginx 사이트 로그
+# 회전·압축된 파일은 ship-logs.sh가 Object Storage로 옮긴 뒤(성공 확인 후) 정리한다.
+/var/log/uniwiki/*.log {
+    daily
+    rotate 30
+    dateext
+    dateformat -%Y%m%d
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 uniwiki adm
+    sharedscripts
+    postrotate
+        systemctl kill -s HUP uniwiki.service >/dev/null 2>&1 || true
+    endscript
+}
+
+/var/log/nginx/uniwiki-*.log {
+    daily
+    rotate 30
+    dateext
+    dateformat -%Y%m%d
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 www-data adm
+    sharedscripts
+    postrotate
+        [ -s /run/nginx.pid ] && kill -USR1 "$(cat /run/nginx.pid)"
+    endscript
+}

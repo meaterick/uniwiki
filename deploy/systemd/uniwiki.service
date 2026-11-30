@@ -1,0 +1,39 @@
+# /etc/systemd/system/uniwiki.service
+[Unit]
+Description=UniWiki API server
+After=network-online.target mysql.service
+Wants=network-online.target
+Requires=mysql.service
+
+[Service]
+Type=simple
+User=uniwiki
+Group=uniwiki
+WorkingDirectory=/srv/uniwiki/app/server
+EnvironmentFile=/etc/uniwiki/uniwiki.env
+ExecStart=/usr/bin/node src/index.js
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+# 1GB 서버: Node 힙과 서비스 메모리 상한
+Environment=NODE_OPTIONS=--max-old-space-size=256
+MemoryHigh=450M
+MemoryMax=600M
+
+# 보호 설정: 쓸 수 있는 곳은 증빙 디렉터리와 로그 디렉터리뿐
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/uniwiki /var/log/uniwiki
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
