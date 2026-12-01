@@ -1,0 +1,297 @@
+/* 문서 편집기(워드·구글 문서 방식). 본문은 문서 보기와 같은 .md 서식을 그대로 쓴다. */
+
+.rich {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.rich--loading {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* 도구 모음은 스크롤해도 화면 위에 붙어 있다 */
+.rich__bars {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+}
+
+.rich__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+}
+
+@media (max-width: 700px) {
+  .rich__toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+}
+
+.rich-tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rich-tool:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.rich-tool[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--paper));
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.rich-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rich-sep {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--line);
+}
+
+.rich-select {
+  flex: none;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+}
+
+/* 선택한 것에 맞춰 나오는 두 번째 줄(표·링크·이미지·영상) */
+.rich__context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px dashed var(--line);
+  background: color-mix(in srgb, var(--accent) 5%, var(--paper));
+  font-size: var(--step--1);
+}
+
+.rich__context-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-right: 6px;
+  color: var(--ink-soft);
+}
+
+.rich__context-url {
+  max-width: 42ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rich__context-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rich__context-field .input {
+  min-width: min(18rem, 60vw);
+  height: 32px;
+  padding: 4px 8px;
+}
+
+/* 책상 위의 종이 */
+.rich__canvas {
+  padding: clamp(8px, 3vw, 28px);
+  background: var(--desk);
+}
+
+.rich__content {
+  max-width: 48rem;
+  min-height: 60vh;
+  margin: 0 auto;
+  padding: clamp(20px, 5vw, 56px) clamp(16px, 6vw, 64px);
+  background: var(--paper);
+  border-radius: 2px;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.08),
+    0 8px 24px rgb(0 0 0 / 0.06);
+  outline: none;
+  overflow-wrap: anywhere;
+}
+
+.rich__content:focus-visible {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 8px 24px rgb(0 0 0 / 0.06);
+}
+
+.rich--readonly .rich__content {
+  background: color-mix(in srgb, var(--ink) 3%, var(--paper));
+}
+
+.rich__content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.rich__content .ProseMirror-selectednode {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rich__content img.md-image {
+  max-width: 100%;
+  cursor: default;
+}
+
+.rich-wikilink {
+  color: var(--accent);
+  font-weight: 500;
+  border-bottom: 1px dashed currentColor;
+  cursor: pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+  .rich-wikilink {
+    color: color-mix(in srgb, var(--accent) 45%, white);
+  }
+}
+
+.rich-chip {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, var(--paper));
+  font-size: 0.9em;
+}
+
+.rich-video {
+  display: grid;
+  grid-template-columns: minmax(110px, 220px) 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--ink) 3%, var(--paper));
+  cursor: pointer;
+  user-select: none;
+}
+
+.rich-video__screen {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: #111;
+  border-radius: 4px;
+}
+
+.rich-video__play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding-left: 3px;
+  border-radius: 50%;
+  background: #d92b2b;
+  color: #fff;
+  font-size: 18px;
+}
+
+.rich-video__meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.rich-video__url {
+  overflow: hidden;
+  color: var(--link);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 표 */
+.rich__content .tableWrapper {
+  overflow-x: auto;
+}
+
+.rich__content th,
+.rich__content td {
+  position: relative;
+  min-width: 4em;
+}
+
+.rich__content .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+}
+
+.rich__status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  font-size: var(--step--1);
+  color: var(--muted);
+}
+
+.rich__status-warn {
+  color: var(--danger);
+}
+
+.link-form__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.link-form code {
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}

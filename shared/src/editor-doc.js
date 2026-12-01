@@ -419,7 +419,9 @@ function assemble(items, sourceMap) {
     const end = blocks[last.source].end;
     return end < lines.length ? `${out}\n${lines.slice(end).join('\n')}` : out;
   }
-  return `${out}\n`;
+  // 원문이 줄바꿈 없이 끝났으면 그대로 따른다(마지막 줄이 바뀐 것처럼 보이지 않게).
+  const endsWithNewline = !sourceMap || !blocks.length || lines[lines.length - 1] === '';
+  return endsWithNewline ? `${out}\n` : out;
 }
 
 // ---------------------------------------------------------------------------

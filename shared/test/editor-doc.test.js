@@ -77,6 +77,12 @@ test('한 블록만 고치면 그 블록만 바뀐다', () => {
   assert.equal(docToMarkdown(d2, m2), '# 제목\n\n첫 문단 __밑줄 굵게__\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n둘째 문단\n\n새 문단\n');
 });
 
+test('원문이 줄바꿈 없이 끝나면 고친 뒤에도 그대로 따른다', () => {
+  const { doc: d, sourceMap } = markdownToDoc('첫 줄\n\n마지막 줄');
+  d.content.push(p(t('새 문단')));
+  assert.equal(docToMarkdown(d, sourceMap), '첫 줄\n\n마지막 줄\n\n새 문단');
+});
+
 test('같은 기호의 목록이 붙게 되면 기호를 바꿔 합쳐지지 않게 한다', () => {
   const original = '- 가\n\n문단\n\n- 나\n';
   const { doc: d, sourceMap } = markdownToDoc(original);

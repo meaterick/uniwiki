@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 브라우저 종단 점검(Playwright). 개발 서버에서만 실행한다.
+// 편집 화면은 기본이 문서 편집기이고, 서버 동작을 보는 단계는 'Markdown' 탭에서 원문을 고친다.
 // 준비: DEV_LOGIN=true 로 띄운 서버 + `npm run seed` + `node server/scripts/dev-seed.js` 예시 데이터
 // 실행: E2E_BASE_URL=http://localhost:3000 npm run test:e2e   (스크린샷: E2E_SHOTS=폴더)
 // Playwright가 없으면: npm i -D playwright && npx playwright install chromium
@@ -52,10 +53,16 @@ async function devLogin(browser, email, options = {}) {
   return { context, page };
 }
 
-async function editAndSave(page, title, transform, summary) {
+/** 편집 화면을 열고 편집 방식을 고른다: 'markdown'(원문) 또는 'rich'(문서 편집기, 기본) */
+async function openEditor(page, title, mode = 'markdown') {
   await page.goto(`${BASE}${doc(title, '/edit')}`);
+  await page.getByRole('tab', { name: mode === 'markdown' ? 'Markdown' : '편집기' }).click();
+  await page.locator(mode === 'markdown' ? '#editor-input' : '.rich__content').waitFor();
+}
+
+async function editAndSave(page, title, transform, summary) {
+  await openEditor(page, title, 'markdown');
   const editor = page.locator('#editor-input');
-  await editor.waitFor();
   const current = await editor.inputValue();
   await editor.fill(transform(current));
   if (summary) await page.fill('#summary', summary);
@@ -106,10 +113,8 @@ try {
   await freshman.page.waitForURL((url) => !url.pathname.startsWith('/login'));
 
   await step('동시 편집: 늦게 저장한 쪽은 충돌 안내를 받고 입력이 보존된다', async () => {
-    await student.page.goto(`${BASE}${doc('중앙도서관', '/edit')}`);
-    await freshman.page.goto(`${BASE}${doc('중앙도서관', '/edit')}`);
-    await student.page.locator('#editor-input').waitFor();
-    await freshman.page.locator('#editor-input').waitFor();
+    await openEditor(student.page, '중앙도서관', 'markdown');
+    await openEditor(freshman.page, '중앙도서관', 'markdown');
     const a = await student.page.locator('#editor-input').inputValue();
     await student.page.locator('#editor-input').fill(`${a}\n학생 편집 ${stamp}`);
     await student.page.click('button:has-text("저장")');
@@ -127,13 +132,14 @@ try {
     await freshman.page.locator('.md').getByText(`새내기 편집 ${stamp}`).waitFor();
   });
 
-  await step('이미지: 편집기에서 올리면 처리본 링크가 들어가고 문서에 보인다', async () => {
-    await student.page.goto(`${BASE}${doc('신입생 체크리스트', '/edit')}`);
-    await student.page.locator('#editor-input').waitFor();
+  await step('이미지: 문서 편집기에서 올리면 처리본이 들어가고 문서에 보인다', async () => {
+    await openEditor(student.page, '신입생 체크리스트', 'rich');
+    await student.page.locator('.rich__content').click();
+    await student.page.keyboard.press('Control+End');
     const chooser = student.page.waitForEvent('filechooser');
-    await student.page.click('button:has-text("이미지")');
+    await student.page.click('button[aria-label="이미지"]');
     await (await chooser).setFiles({ name: 'campus.png', mimeType: 'image/png', buffer: PNG });
-    await student.page.waitForFunction(() => /\/api\/media\/\d+/.test(document.querySelector('#editor-input').value));
+    await student.page.locator('.rich__content img.md-image').first().waitFor();
     await student.page.click('button:has-text("저장")');
     await student.page.waitForURL((url) => !url.pathname.endsWith('/edit'));
     const src = await student.page.locator('.md img').first().getAttribute('src');
@@ -141,6 +147,47 @@ try {
     const response = await anon.request.get(`${BASE}${src}`);
     assert.equal(response.status(), 200);
     assert.equal(response.headers()['content-type'], 'image/webp');
+  });
+
+  await step('문서 편집기: 손대지 않으면 원문 그대로, 서식·문서 링크·표는 저장한 문서에 같은 모양으로', async () => {
+    const page = student.page;
+    const title = '신입생 체크리스트';
+    await openEditor(page, title, 'rich');
+    await page.waitForTimeout(500);
+    await page.getByRole('tab', { name: 'Markdown' }).click();
+    const current = await (await page.request.get(`${BASE}/api/universities/snu/documents/by-title/${encodeURIComponent(title)}`)).json();
+    assert.equal(await page.locator('#editor-input').inputValue(), current.revision.markdown, '손대지 않은 문서는 원문 그대로여야 한다');
+    await page.getByRole('tab', { name: '편집기' }).click();
+    await page.locator('.rich__content').click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.selectOption('select[aria-label="문단 모양"]', 'h2');
+    await page.keyboard.type(`편집기 ${stamp}`);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('이건');
+    await page.keyboard.press('Control+B');
+    await page.keyboard.type('(중요)');
+    await page.keyboard.press('Control+B');
+    await page.keyboard.type('합니다 학생식당');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
+    await page.keyboard.press('Control+K');
+    await page.locator('#link-doc-title').waitFor(); // 주소를 비우면 문서 링크
+    await page.click('.link-form button[type=submit]');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.click('button[aria-label="표 넣기"]');
+    await page.keyboard.type('구분');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type(`a|b ${stamp}`);
+    await shot(page, 'rich-editor');
+    await page.keyboard.press('Control+S');
+    await page.waitForURL((url) => !url.pathname.endsWith('/edit'));
+    const body = page.locator('.md').first();
+    await body.getByRole('heading', { name: `편집기 ${stamp}` }).waitFor();
+    assert.match(await body.innerHTML(), /이건\(<strong>중요<\/strong>\)합니다 <a href="[^"]+" class="wikilink">학생식당<\/a>/);
+    assert.equal(await body.locator('th', { hasText: `a|b ${stamp}` }).count(), 1);
+    assert.equal((await body.innerText()).includes('**'), false, '강조 기호가 글자로 남으면 안 된다');
   });
 
   await step('신고: 인증 회원이 사유를 골라 신고한다', async () => {

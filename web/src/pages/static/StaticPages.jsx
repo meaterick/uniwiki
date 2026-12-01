@@ -151,7 +151,10 @@ export function MarkdownHelpPage() {
     <div className="container">
       <div className="page-head">
         <h1>문서 작성법</h1>
-        <p>UniWiki 문서는 Markdown으로 씁니다. 왼쪽처럼 쓰면 오른쪽처럼 보입니다.</p>
+        <p>
+          편집 화면의 <strong>편집기</strong>에서는 워드처럼 도구 모음으로 서식을 넣으면 되고, Markdown을 몰라도 됩니다. 문서는 Markdown으로
+          저장되며, &lsquo;Markdown&rsquo; 탭에서 직접 쓸 수도 있어요. 왼쪽처럼 쓰면 오른쪽처럼 보입니다.
+        </p>
       </div>
       <div className="grid-2">
         <pre className="sheet" style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'var(--font-mono)', fontSize: '0.92rem' }}>
@@ -166,7 +169,10 @@ export function MarkdownHelpPage() {
         <ul>
           <li>
             <code>[[문서 제목]]</code>은 같은 대학의 다른 문서로 이어지는 링크가 됩니다. <code>[[문서 제목|보일 글자]]</code>로 보이는 글자를 바꿀 수 있어요.
+            편집기에서는 &lsquo;문서 링크&rsquo; 버튼을 쓰거나, 링크를 넣을 때 주소를 비워 두면 자동으로 만들어집니다.
           </li>
+          <li>링크 주소에는 한글을 그대로 쓸 수 있어요. 예: https://ko.wikipedia.org/wiki/대학교</li>
+          <li>편집기 단축키: Ctrl(⌘)+S 저장, Ctrl+K 링크, Ctrl+B 굵게, Ctrl+I 기울임. 줄 맨 앞에 <code># </code>을 쓰면 제목, <code>- </code>는 목록이 됩니다.</li>
           <li>이미지는 편집기의 &lsquo;이미지&rsquo; 버튼, 붙여넣기, 끌어놓기로 올립니다. 서버가 크기를 줄이고 사진 속 위치 정보 같은 메타데이터를 지웁니다. 다른 사이트의 이미지 주소는 링크로만 보입니다.</li>
           <li>YouTube 영상 주소를 한 줄에 단독으로 쓰면 영상 플레이어가 됩니다. 다른 영상 서비스 주소는 링크로 보입니다.</li>
           <li>HTML 태그는 쓸 수 없고 글자 그대로 보입니다.</li>

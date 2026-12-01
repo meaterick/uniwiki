@@ -1156,9 +1156,34 @@ main {
 
 .editor {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 
+.editor__modes {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.editor__modes button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .editor__modes button {
+    padding: 10px 10px;
+  }
+}
+
+.editor__preview-full {
+  min-height: 50vh;
+}
+
+/* Markdown 원문 편집 */
 .editor__toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -1179,11 +1204,7 @@ main {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
-  margin-top: -12px;
-}
-
-.editor__panes--single {
-  grid-template-columns: 1fr;
+  margin-top: -1px;
 }
 
 .editor__input {
@@ -1203,22 +1224,22 @@ main {
   border-radius: 0 0 var(--radius-m) var(--radius-m);
 }
 
-.editor__mobile-tabs {
-  display: none;
-}
-
 @media (max-width: 900px) {
   .editor__panes {
     grid-template-columns: 1fr;
   }
 
-  .editor__mobile-tabs {
-    display: flex;
-  }
-
-  .editor__panes [data-hidden-mobile='true'] {
+  /* 좁은 화면에서는 위의 '미리보기' 탭으로 본다 */
+  .editor__source .editor__preview {
     display: none;
   }
+}
+
+.doc-url-preview {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
 }
 
 .guidelines {

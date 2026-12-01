@@ -24,6 +24,22 @@ import { ErrorState, FieldError, Loading, UniversityStrip, themeStyle } from '..
 
 const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** Ctrl+S(⌘+S)로 저장. 편집기·제목·요약 어디에 있어도 동작한다. */
+function useSaveShortcut(save) {
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    function onKeyDown(event) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        saveRef.current?.();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+}
+
 function useDraft(key, snapshot, enabled) {
   const [offer, setOffer] = useState(null);
   const checked = useRef(false);
@@ -102,7 +118,13 @@ function SaveBar({ summary, onSummary, onSave, onCancel, busy, disabled, fieldEr
         <FieldError message={fieldError} />
       </div>
       <div className="btn-row">
-        <button className="btn btn--primary" type="button" onClick={onSave} disabled={busy || disabled}>
+        <button
+          className="btn btn--primary"
+          type="button"
+          onClick={onSave}
+          disabled={busy || disabled}
+          title={`${saveLabel} (${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}+S)`}
+        >
           {busy ? '저장하는 중…' : saveLabel}
         </button>
         <button className="btn btn--quiet" type="button" onClick={onCancel}>
@@ -159,7 +181,10 @@ export function NewDocumentPage() {
   const [existing, setExisting] = useState(null);
   const touched = markdown.trim() !== '' && markdown !== PROFESSOR_TEMPLATE;
   const draft = useDraft(`uniwiki:draft:new:${univ}`, { title, type, markdown, summary }, touched);
+  const editorRef = useRef(null);
+  const busyRef = useRef(false);
   useDocumentTitle('새 문서');
+  useSaveShortcut(() => save());
 
   if (university.error) return <ErrorState error={university.error} />;
   if (!university.data || authLoading) return <Loading />;
@@ -173,23 +198,26 @@ export function NewDocumentPage() {
   }
 
   async function save() {
+    if (busyRef.current || !university.data?.viewer.isMember) return;
+    const content = editorRef.current?.flush() ?? markdown;
     const normalized = normalizeTitle(title);
     const titleError = validateTitle(normalized);
     if (titleError) {
       setErrors({ title: TITLE_ERROR_MESSAGES[titleError] });
       return;
     }
+    busyRef.current = true;
     setBusy(true);
     setErrors({});
     setMessage(null);
     setExisting(null);
     try {
-      const result = await api.post(`/api/universities/${u.slug}/documents`, {
+      const result = await api.post(`/api/universities/${encodeURIComponent(u.slug)}/documents`, {
         title: normalized,
         type,
-        markdown,
+        markdown: content,
         summary: summary || null,
-        attachmentIds: extractMediaIds(markdown),
+        attachmentIds: extractMediaIds(content),
       });
       draft.clear();
       const path = documentPath(u.slug, result.title);
@@ -204,6 +232,7 @@ export function NewDocumentPage() {
       else if (error.code === 'VALIDATION_ERROR') setErrors(error.fields);
       else setMessage(describeSaveError(error));
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -253,6 +282,11 @@ export function NewDocumentPage() {
             />
             <p className="field__hint" id="title-hint">
               제목은 만든 뒤 바꿀 수 없어요. / ? # % 같은 기호는 쓸 수 없습니다.
+              <br />
+              문서 주소는 제목으로 자동으로 만들어져요:{' '}
+              <span className="doc-url-preview">
+                {window.location.host}/u/{u.slug}/w/{normalizeTitle(title) || '문서 제목'}
+              </span>
             </p>
             <FieldError message={errors.title} />
           </div>
@@ -286,7 +320,14 @@ export function NewDocumentPage() {
             {message}
           </p>
         )}
-        <Editor value={markdown} onChange={setMarkdown} universitySlug={u.slug} error={errors.markdown || errors.attachmentIds} />
+        <Editor
+          ref={editorRef}
+          value={markdown}
+          onChange={setMarkdown}
+          baseMarkdown={type === 'PROFESSOR' ? PROFESSOR_TEMPLATE : ''}
+          universitySlug={u.slug}
+          error={errors.markdown || errors.attachmentIds}
+        />
         <SaveBar
           summary={summary}
           onSummary={setSummary}
@@ -325,7 +366,10 @@ export function EditPage() {
   const draftKey = doc ? `uniwiki:draft:doc:${doc.id}` : null;
   const dirty = Boolean(form && form.markdown !== initialMarkdown);
   const draft = useDraft(draftKey, form ?? {}, dirty);
+  const editorRef = useRef(null);
+  const busyRef = useRef(false);
   useDocumentTitle(doc ? `${doc.title} 편집` : '편집');
+  useSaveShortcut(() => save());
 
   useEffect(() => {
     if (form || !doc) return;
@@ -344,6 +388,13 @@ export function EditPage() {
   const update = (changes) => setForm((prev) => ({ ...prev, ...changes }));
 
   async function save() {
+    if (busyRef.current || !form || !doc?.viewer.canEdit || conflict) return;
+    const content = editorRef.current?.flush() ?? form.markdown;
+    if (content === initialMarkdown) {
+      setMessage('바뀐 내용이 없어서 저장하지 않았어요.');
+      return;
+    }
+    busyRef.current = true;
     setBusy(true);
     setErrors({});
     setMessage(null);
@@ -351,9 +402,9 @@ export function EditPage() {
       const result = await api.patch(`/api/documents/${doc.id}`, {
         baseRevisionId: form.baseRevisionId,
         expectedPublicRevisionId: form.expectedPublicRevisionId,
-        markdown: form.markdown,
+        markdown: content,
         summary: form.summary || null,
-        attachmentIds: extractMediaIds(form.markdown),
+        attachmentIds: extractMediaIds(content),
       });
       draft.clear();
       if (result.visibility === 'PUBLIC') {
@@ -362,8 +413,8 @@ export function EditPage() {
         return;
       }
       setFiltered(result);
-      setInitialMarkdown(form.markdown);
-      update({ baseRevisionId: result.revisionId });
+      setInitialMarkdown(content);
+      update({ markdown: content, baseRevisionId: result.revisionId });
       window.scrollTo(0, 0);
     } catch (error) {
       if (error.code === 'REVISION_CONFLICT') {
@@ -385,6 +436,7 @@ export function EditPage() {
         setMessage(describeSaveError(error));
       }
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -473,8 +525,10 @@ export function EditPage() {
           </p>
         )}
         <Editor
+          ref={editorRef}
           value={form.markdown}
           onChange={(markdown) => update({ markdown })}
+          baseMarkdown={initialMarkdown}
           universitySlug={doc.university.slug}
           error={errors.markdown || errors.attachmentIds || errors.baseRevisionId}
         />

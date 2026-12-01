@@ -110,6 +110,13 @@ export function Dialog({ open, onClose, labelledBy, children }) {
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+  // 열린 채로 화면에서 사라지면 닫아서 초점을 원래 자리로 돌려준다.
+  useEffect(
+    () => () => {
+      if (ref.current?.open) ref.current.close();
+    },
+    [],
+  );
   return (
     <dialog ref={ref} className="dialog" aria-labelledby={labelledBy} onClose={onClose} onCancel={onClose}>
       <div className="dialog__body">{open ? children : null}</div>

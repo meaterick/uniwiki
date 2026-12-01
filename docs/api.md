@@ -64,7 +64,7 @@
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
 | GET | `/universities` | 대학 목록(테마·공개 문서 수) |
-| GET | `/universities/{코드 또는 ID}` | 대학 정보, 문서 수, `viewer.isMember` |
+| GET | `/universities/{코드 또는 ID}` | 대학 정보, 문서 수, `viewer.isMember`. 코드는 한글일 수 있으니 주소에 넣을 때 인코딩한다(`/universities/%EC%84%9C%EC%9A%B8%EB%8C%80`). |
 | GET | `/universities/{대학}/documents?type=GENERAL\|PROFESSOR&sort=recent\|title` | 공개 문서 목록 |
 | POST | `/universities/{대학}/documents` | 문서 만들기 `{ title, type, markdown, summary?, attachmentIds }` → 201 |
 | GET | `/universities/{대학}/documents/by-title/{제목}` | 제목으로 문서 상세(아래와 같은 응답) |
