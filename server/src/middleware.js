@@ -6,6 +6,8 @@ import { resolveSession } from './services/sessions.js';
 import { loadViewer } from './services/viewer.js';
 
 export function securityHeaders(config) {
+  // 인증서를 받기 전(HTTP로만 열리는 동안)에는 https 강제 규칙을 보내지 않는다. 보내면 화면 파일이 https로 바뀌어 깨진다.
+  const https = config.siteOrigin.startsWith('https://');
   return helmet({
     contentSecurityPolicy: {
       useDefaults: false,
@@ -22,13 +24,13 @@ export function securityHeaders(config) {
         baseUri: ["'self'"],
         formAction: ["'self'"],
         frameAncestors: ["'none'"],
-        ...(config.isProduction ? { upgradeInsecureRequests: [] } : {}),
+        ...(config.isProduction && https ? { upgradeInsecureRequests: [] } : { upgradeInsecureRequests: null }),
       },
     },
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'same-origin' },
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
-    strictTransportSecurity: config.isProduction ? { maxAge: 31536000, includeSubDomains: false } : false,
+    strictTransportSecurity: config.isProduction && https ? { maxAge: 31536000, includeSubDomains: false } : false,
   });
 }
 

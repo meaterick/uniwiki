@@ -19,6 +19,7 @@ import { formatBytes, formatDateTime, timeAgo } from '../../format.js';
 import { MarkdownView } from '../../components/MarkdownView.jsx';
 import { DiffView } from '../../components/DiffView.jsx';
 import { ErrorState, FieldError, Loading, MemberBadge, Pagination } from '../../components/ui.jsx';
+import { SettingsForm } from '../../components/SettingsForm.jsx';
 
 function RequireAdmin({ children }) {
   const { user, loading } = useAuth();
@@ -39,6 +40,7 @@ function AdminShell({ title, children }) {
           <Link to="/admin/verifications">가입 심사</Link>
           <Link to="/admin/reviews">신고 검토</Link>
           <Link to="/admin/evidence">증빙 삭제 현황</Link>
+          <Link to="/admin/settings">설정</Link>
         </nav>
         <div className="page-head">
           <h1>{title}</h1>
@@ -85,6 +87,12 @@ export function AdminHome() {
       <div className="notice" style={{ marginTop: 20 }}>
         <p>미심사 증빙은 제출 14일 뒤 자동 만료·삭제됩니다. 대기 목록은 오래된 신청부터 보여 줍니다.</p>
       </div>
+      {summary.data?.release && (
+        <p className="field__hint" style={{ marginTop: 12 }}>
+          배포된 버전 {String(summary.data.release.sha).slice(0, 7)} ({formatDateTime(summary.data.release.deployedAt)}). main 브랜치에 병합되고 테스트를
+          통과하면 서버가 몇 분 안에 자동으로 새 버전을 배포합니다.
+        </p>
+      )}
     </AdminShell>
   );
 }
@@ -584,6 +592,62 @@ export function AdminReviewDetail() {
           </section>
         )}
       </div>
+    </AdminShell>
+  );
+}
+
+export function AdminSettingsPage() {
+  const settings = useApi('/api/setup/settings');
+  const toast = useToast();
+  const [view, setView] = useState(null);
+  const [message, setMessage] = useState(null);
+  const current = view ?? settings.data;
+
+  async function revoke(admin) {
+    if (!window.confirm(`${admin.nickname}의 운영자 권한을 회수할까요?`)) return;
+    try {
+      setView(await api.delete(`/api/setup/admins/${admin.id}`));
+      toast('운영자 권한을 회수했습니다.');
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  return (
+    <AdminShell title="사이트 설정">
+      {settings.error && <p className="notice notice--error">{settings.error.message}</p>}
+      {!current && !settings.error && <Loading />}
+      {current && (
+        <div className="stack">
+          <section className="sheet stack" aria-labelledby="admins-now">
+            <h2 className="section-title" id="admins-now">
+              현재 운영자
+            </h2>
+            <ul className="doc-list">
+              {current.admins.map((admin) => (
+                <li key={admin.id} className="doc-list__item">
+                  <strong>{admin.nickname}</strong>
+                  <span className="doc-list__aside">
+                    <button className="btn btn--small btn--quiet" type="button" onClick={() => revoke(admin)}>
+                      권한 회수
+                    </button>
+                  </span>
+                  <span className="doc-list__meta">{admin.email}</span>
+                </li>
+              ))}
+            </ul>
+            {message && <p className="notice notice--error">{message}</p>}
+          </section>
+          <SettingsForm
+            key={current.updatedAt ?? 'initial'}
+            initial={current}
+            onSaved={(next) => {
+              setView(next);
+              toast('설정을 저장했습니다.');
+            }}
+          />
+        </div>
+      )}
     </AdminShell>
   );
 }

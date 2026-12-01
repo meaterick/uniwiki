@@ -14,8 +14,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, url, { body, form, signal } = {}) {
-  const init = { method, credentials: 'same-origin', signal, headers: { Accept: 'application/json' } };
+async function request(method, url, { body, form, signal, headers } = {}) {
+  const init = { method, credentials: 'same-origin', signal, headers: { Accept: 'application/json', ...headers } };
   if (form) init.body = form;
   else if (body !== undefined) {
     init.body = JSON.stringify(body);
@@ -42,6 +42,7 @@ export const api = {
   get: (url, options) => request('GET', url, options),
   post: (url, body, options) => request('POST', url, { ...options, body }),
   patch: (url, body, options) => request('PATCH', url, { ...options, body }),
+  put: (url, body, options) => request('PUT', url, { ...options, body }),
   delete: (url, body, options) => request('DELETE', url, { ...options, body }),
   upload: (url, form, options) => request('POST', url, { ...options, form }),
   blob: async (url) => {

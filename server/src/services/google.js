@@ -15,13 +15,19 @@ function decodeJwtPayload(jwt) {
   return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
 }
 
-export function createGoogleClient(googleConfig, { fetchImpl = fetch } = {}) {
-  const configured = Boolean(googleConfig.clientId && googleConfig.clientSecret);
-
+/**
+ * @param {() => { clientId: string, clientSecret: string, redirectUri: string }} readConfig
+ *   매번 최신 값을 돌려주는 함수(웹 설정 화면에서 바꾸면 재시작 없이 반영된다)
+ */
+export function createGoogleClient(readConfig, { fetchImpl = fetch } = {}) {
   return {
-    configured,
+    get configured() {
+      const googleConfig = readConfig();
+      return Boolean(googleConfig.clientId && googleConfig.clientSecret);
+    },
 
     authorizationUrl({ state, nonce, codeVerifier }) {
+      const googleConfig = readConfig();
       const url = new URL(AUTHORIZE_URL);
       url.search = new URLSearchParams({
         client_id: googleConfig.clientId,
@@ -39,6 +45,7 @@ export function createGoogleClient(googleConfig, { fetchImpl = fetch } = {}) {
 
     /** 인가 코드를 교환하고 검증된 사용자 정보를 돌려준다. */
     async exchangeCode({ code, codeVerifier, nonce }) {
+      const googleConfig = readConfig();
       const response = await fetchImpl(TOKEN_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/x-www-form-urlencoded' },

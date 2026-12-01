@@ -12,11 +12,15 @@ import { loadProfanityFilter } from './services/profanity.js';
 import { createEvidenceStore } from './services/evidenceStore.js';
 import { createImageProcessor } from './services/imageProcessor.js';
 import { createGoogleClient } from './services/google.js';
+import { createSettingsStore, effectiveGoogleConfig } from './settings.js';
+import { setupRoutes } from './routes/setup.js';
 
 /** 서비스 의존성 묶음. 테스트에서는 일부를 바꿔 끼운다(예: Google, 증빙 저장소). */
 export function createContext(config, overrides = {}) {
+  const settings = overrides.settings ?? createSettingsStore(config.settingsFile);
   return {
     config,
+    settings,
     loggers: overrides.loggers ?? createLoggers(config.logs),
     pool: overrides.pool ?? createPool(config.db),
     profanity: overrides.profanity ?? loadProfanityFilter(config.profanityListPath),
@@ -24,7 +28,7 @@ export function createContext(config, overrides = {}) {
       overrides.evidenceStore ??
       createEvidenceStore({ dir: config.evidence.dir, key: config.evidence.key, allowDevKey: !config.isProduction }),
     imageProcessor: overrides.imageProcessor ?? createImageProcessor(config.media),
-    google: overrides.google ?? createGoogleClient(config.google),
+    google: overrides.google ?? createGoogleClient(() => effectiveGoogleConfig(config, settings)),
   };
 }
 
@@ -47,6 +51,7 @@ export function createApp(ctx) {
   api.use(wikiRoutes(ctx));
   api.use(contentRoutes(ctx));
   api.use(adminRoutes(ctx));
+  api.use(setupRoutes(ctx));
   api.use((req, res, next) => next(notFound('API를 찾을 수 없습니다.')));
   app.use('/api', api);
 

@@ -13,9 +13,24 @@ import { AppError, FieldErrors, conflict, forbidden, isDuplicateKey } from '../e
 import { randomToken, sha256 } from './sessions.js';
 import { recordAudit } from './audit.js';
 import { closePendingForUser, processEvidenceDeletion } from './verifications.js';
+import { adminEmailsFrom } from '../settings.js';
 
 export const normalizeEmail = (email) => String(email).trim().toLowerCase();
 const SIGNUP_TICKET_MS = 30 * 60 * 1000;
+
+/** 웹 설정의 운영자 이메일 목록에 있으면 운영자로 만든다(Google이 확인한 이메일 기준). */
+export async function grantAdminIfListed(conn, ctx, userId, normalizedEmail) {
+  if (!ctx.settings || !adminEmailsFrom(ctx.settings).includes(normalizedEmail)) return false;
+  const [result] = await conn.query("UPDATE users SET role = 'ADMIN' WHERE id = ? AND role <> 'ADMIN' AND status = 'ACTIVE'", [userId]);
+  if (!result.affectedRows) return false;
+  await recordAudit(conn, ctx.loggers?.audit, {
+    type: 'ADMIN_GRANTED',
+    targetType: 'user',
+    targetId: userId,
+    metadata: { via: 'adminEmails' },
+  });
+  return true;
+}
 
 export function safeReturnTo(value) {
   if (typeof value !== 'string' || value.length > 500) return '/';
@@ -54,6 +69,7 @@ export async function resolveIdentity(ctx, { provider, subject, email, name, ret
         }
       }
       await conn.query('UPDATE users SET last_login_at = CURRENT_TIMESTAMP(3) WHERE id = ?', [identity.userId]);
+      await grantAdminIfListed(conn, ctx, identity.userId, normalizedEmail);
       await recordAudit(conn, ctx.loggers?.audit, { actorId: identity.userId, type: 'LOGIN', targetType: 'user', targetId: identity.userId, metadata: { provider } });
       return { kind: 'login', userId: identity.userId };
     }
@@ -130,6 +146,7 @@ export async function registerWithTicket(ctx, ticket, body) {
         [userId, found.provider, found.subject, found.email],
       );
       await conn.query('DELETE FROM signup_tickets WHERE id = ?', [sha256(ticket)]);
+      await grantAdminIfListed(conn, ctx, userId, normalizeEmail(found.email));
       await recordAudit(conn, ctx.loggers?.audit, {
         actorId: userId,
         type: 'USER_REGISTERED',

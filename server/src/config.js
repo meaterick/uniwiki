@@ -85,6 +85,11 @@ export function loadConfig(env = process.env, overrides = {}) {
       enabled: bool(env.JOBS_ENABLED, nodeEnv !== 'test'),
     },
     rateLimitEnabled: bool(env.RATE_LIMIT_ENABLED, nodeEnv !== 'test'),
+    // 웹 설정 화면 값(Google 로그인·운영자 이메일·경보·도메인). 서버 설치 스크립트가 경로와 토큰을 정한다.
+    settingsFile: env.SETTINGS_FILE || path.join(SERVER_ROOT, 'var', 'settings.json'),
+    setupToken: env.SETUP_TOKEN || '',
+    setupRequiresHttps: bool(env.SETUP_REQUIRES_HTTPS, isProduction),
+    releaseFile: env.RELEASE_FILE || path.join(REPO_ROOT, 'release.json'),
     ...overrides,
   };
 
@@ -97,13 +102,14 @@ function validateConfig(config) {
     throw new Error('DEV_LOGIN은 운영 환경(NODE_ENV=production)에서 켤 수 없습니다.');
   }
   if (config.isProduction) {
+    // Google 로그인 값은 웹 설정 화면에서 넣을 수 있으므로 필수가 아니다.
     const missing = [];
-    if (!config.google.clientId) missing.push('GOOGLE_CLIENT_ID');
-    if (!config.google.clientSecret) missing.push('GOOGLE_CLIENT_SECRET');
     if (!config.evidence.key) missing.push('EVIDENCE_KEY');
     if (!config.db.password && !config.db.socketPath) missing.push('DB_PASSWORD');
-    if (!config.siteOrigin.startsWith('https://')) missing.push('SITE_ORIGIN(https)');
     if (missing.length) throw new Error(`운영 필수 설정이 없습니다: ${missing.join(', ')}`);
+  }
+  if (config.setupToken && config.setupToken.length < 24) {
+    throw new Error('SETUP_TOKEN은 24자 이상이어야 합니다.');
   }
   if (config.evidence.key) {
     const key = Buffer.from(config.evidence.key, 'base64');

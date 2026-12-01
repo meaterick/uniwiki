@@ -1,4 +1,5 @@
 // 운영자 API (가입 심사·증빙 삭제 현황·신고 검토·운영 조치)
+import fs from 'node:fs';
 import { Router } from 'express';
 import { idParam, oneOf, pageResponse, parsePage } from '../http.js';
 import { requireAdmin } from '../middleware.js';
@@ -29,7 +30,13 @@ export function adminRoutes(ctx) {
          (SELECT COUNT(*) FROM evidence_deletions WHERE status = 'FAILED') AS failedEvidenceDeletions,
          (SELECT COUNT(*) FROM evidence_deletions WHERE status = 'PENDING') AS pendingEvidenceDeletions`,
     );
-    res.json(Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value)])));
+    let release = null;
+    try {
+      release = JSON.parse(fs.readFileSync(ctx.config.releaseFile, 'utf8'));
+    } catch {
+      release = null;
+    }
+    res.json({ ...Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value)])), release });
   });
 
   router.get('/admin/verifications', async (req, res) => {

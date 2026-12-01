@@ -67,13 +67,17 @@ export const fakeGoogle = {
   },
 };
 
-export async function setupTestApp({ env = {}, profanityList } = {}) {
-  const evidenceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'uniwiki-evidence-'));
-  const config = loadConfig(testEnv({ EVIDENCE_DIR: evidenceDir, ...env }));
+export async function setupTestApp({ env = {}, profanityList, realGoogle = false, configOverrides = {} } = {}) {
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'uniwiki-test-'));
+  const evidenceDir = path.join(workDir, 'evidence');
+  const config = {
+    ...loadConfig(testEnv({ EVIDENCE_DIR: evidenceDir, SETTINGS_FILE: path.join(workDir, 'settings.json'), ...env })),
+    ...configOverrides,
+  };
   await resetDatabase(config.db);
   const evidenceStore = faultyEvidenceStore(createEvidenceStore({ dir: evidenceDir, key: config.evidence.key }));
   const ctx = createContext(config, {
-    google: fakeGoogle,
+    ...(realGoogle ? {} : { google: fakeGoogle }),
     evidenceStore,
     ...(profanityList ? { profanity: createProfanityFilter(profanityList) } : {}),
   });
@@ -123,6 +127,7 @@ export async function setupTestApp({ env = {}, profanityList } = {}) {
     get: (url, user) => withUser(request(app).get(url), user),
     post: (url, body, user) => withUser(request(app).post(url).set('Origin', ORIGIN), user).send(body),
     patch: (url, body, user) => withUser(request(app).patch(url).set('Origin', ORIGIN), user).send(body),
+    put: (url, body, user) => withUser(request(app).put(url).set('Origin', ORIGIN), user).send(body),
     delete: (url, body, user) => withUser(request(app).delete(url).set('Origin', ORIGIN), user).send(body),
     upload: (url, field, buffer, filename, fields, user) => {
       let req = withUser(request(app).post(url).set('Origin', ORIGIN), user);
@@ -139,10 +144,10 @@ export async function setupTestApp({ env = {}, profanityList } = {}) {
 
   async function close() {
     await ctx.pool.end();
-    await fs.rm(evidenceDir, { recursive: true, force: true });
+    await fs.rm(workDir, { recursive: true, force: true });
   }
 
-  return { app, ctx, config, api, createUser, createDoc, close, evidenceDir, evidenceStore };
+  return { app, ctx, config, api, createUser, createDoc, close, evidenceDir, evidenceStore, workDir };
 }
 
 function withUser(req, user) {

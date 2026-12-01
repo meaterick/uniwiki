@@ -10,6 +10,7 @@ import { HistoryPage, RevisionPage } from './pages/HistoryPages.jsx';
 import { SearchPage } from './pages/SearchPage.jsx';
 import { LoginPage, SignupPage } from './pages/AuthPages.jsx';
 import { AccountPage, VerifyPage } from './pages/AccountPages.jsx';
+import { SetupPage } from './pages/SetupPage.jsx';
 
 const admin = () => import('./pages/admin/AdminPages.jsx');
 const staticPages = () => import('./pages/static/StaticPages.jsx');
@@ -21,6 +22,7 @@ const AdminVerificationDetail = lazyNamed(admin, 'AdminVerificationDetail');
 const AdminReviews = lazyNamed(admin, 'AdminReviews');
 const AdminReviewDetail = lazyNamed(admin, 'AdminReviewDetail');
 const AdminEvidenceDeletions = lazyNamed(admin, 'AdminEvidenceDeletions');
+const AdminSettingsPage = lazyNamed(admin, 'AdminSettingsPage');
 const TermsPage = lazyNamed(staticPages, 'TermsPage');
 const PrivacyPage = lazyNamed(staticPages, 'PrivacyPage');
 const PolicyPage = lazyNamed(staticPages, 'PolicyPage');
@@ -51,6 +53,8 @@ export function App() {
           <Route path="admin/reviews" element={<AdminReviews />} />
           <Route path="admin/reviews/:id" element={<AdminReviewDetail />} />
           <Route path="admin/evidence" element={<AdminEvidenceDeletions />} />
+          <Route path="admin/settings" element={<AdminSettingsPage />} />
+          <Route path="setup" element={<SetupPage />} />
           <Route path="terms" element={<TermsPage />} />
           <Route path="privacy" element={<PrivacyPage />} />
           <Route path="policy" element={<PolicyPage />} />

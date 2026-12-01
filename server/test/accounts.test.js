@@ -121,7 +121,8 @@ describe('Google 로그인과 가입', () => {
 
   test('운영 환경에서는 개발용 로그인을 켤 수 없고 필수 비밀값을 요구한다', () => {
     assert.throws(() => loadConfig({ NODE_ENV: 'production', DEV_LOGIN: 'true' }), /DEV_LOGIN/);
-    assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /GOOGLE_CLIENT_ID/);
+    assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /EVIDENCE_KEY/);
+    assert.throws(() => loadConfig({ NODE_ENV: 'test', SETUP_TOKEN: 'short' }), /SETUP_TOKEN/);
   });
 
   test('로그아웃하면 세션이 서버에서도 삭제된다', async () => {

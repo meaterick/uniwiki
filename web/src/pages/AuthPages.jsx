@@ -61,7 +61,9 @@ export function LoginPage() {
             Google로 계속하기
           </a>
         ) : (
-          <p className="notice">Google 로그인이 아직 설정되지 않았습니다. 서버 설정(GOOGLE_CLIENT_ID)을 확인해 주세요.</p>
+          <p className="notice">
+            아직 Google 로그인이 연결되지 않았습니다. 운영자라면 설치 때 받은 <strong>설정 링크</strong>(<Link to="/setup">/setup</Link>)에서 연결해 주세요.
+          </p>
         )}
         <p className="field__hint">
           처음이면 Google 로그인 뒤 이름·닉네임·대학을 입력해 가입을 마칩니다. 계속하면 <Link to="/terms">이용약관</Link>과{' '}
