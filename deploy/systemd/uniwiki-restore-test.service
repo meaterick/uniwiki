@@ -1,0 +1,11 @@
+# 백업 복원 시험(별도 DB에 복원·검증 후 삭제)
+[Unit]
+Description=UniWiki monthly restore test
+After=mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/uniwiki/current/deploy/scripts/restore-test.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=2h

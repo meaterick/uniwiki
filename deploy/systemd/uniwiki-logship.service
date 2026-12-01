@@ -4,6 +4,5 @@ Description=Ship rotated UniWiki logs to object storage
 
 [Service]
 Type=oneshot
-EnvironmentFile=/etc/uniwiki/ops.env
-ExecStart=/srv/uniwiki/app/deploy/scripts/ship-logs.sh
+ExecStart=/srv/uniwiki/current/deploy/scripts/ship-logs.sh
 Nice=10

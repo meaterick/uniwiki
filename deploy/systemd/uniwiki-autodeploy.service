@@ -1,0 +1,11 @@
+# main 브랜치의 새 커밋이 테스트를 통과하면 배포한다.
+[Unit]
+Description=UniWiki automatic deploy from main
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/uniwiki/current/deploy/scripts/auto-deploy.sh
+TimeoutStartSec=40min
+Nice=5

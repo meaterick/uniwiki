@@ -1,4 +1,4 @@
-# /etc/systemd/system/uniwiki.service
+# /etc/systemd/system/uniwiki.service — install-system-files.sh가 배포 때마다 맞춘다.
 [Unit]
 Description=UniWiki API server
 After=network-online.target mysql.service
@@ -9,7 +9,7 @@ Requires=mysql.service
 Type=simple
 User=uniwiki
 Group=uniwiki
-WorkingDirectory=/srv/uniwiki/app/server
+WorkingDirectory=/srv/uniwiki/current/server
 EnvironmentFile=/etc/uniwiki/uniwiki.env
 ExecStart=/usr/bin/node src/index.js
 ExecReload=/bin/kill -HUP $MAINPID
@@ -22,7 +22,7 @@ Environment=NODE_OPTIONS=--max-old-space-size=256
 MemoryHigh=450M
 MemoryMax=600M
 
-# 보호 설정: 쓸 수 있는 곳은 증빙 디렉터리와 로그 디렉터리뿐
+# 보호 설정: 쓸 수 있는 곳은 증빙·설정 디렉터리와 로그 디렉터리뿐
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict

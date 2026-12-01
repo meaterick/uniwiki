@@ -1,0 +1,10 @@
+# Nginx 설정·HTTPS 인증서·도메인 변경을 맞춘다.
+[Unit]
+Description=UniWiki HTTPS certificate and nginx config
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/uniwiki/current/deploy/scripts/ensure-cert.sh
+TimeoutStartSec=10min

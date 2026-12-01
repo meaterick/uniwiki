@@ -1,0 +1,10 @@
+# 웹 설정(도메인 등)이 바뀌면 바로 반영한다.
+[Unit]
+Description=Apply UniWiki web settings when they change
+
+[Path]
+PathChanged=/var/lib/uniwiki/settings.json
+Unit=uniwiki-cert.service
+
+[Install]
+WantedBy=multi-user.target

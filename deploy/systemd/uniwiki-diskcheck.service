@@ -4,5 +4,4 @@ Description=Check disk usage for UniWiki
 
 [Service]
 Type=oneshot
-EnvironmentFile=/etc/uniwiki/ops.env
-ExecStart=/srv/uniwiki/app/deploy/scripts/disk-check.sh
+ExecStart=/srv/uniwiki/current/deploy/scripts/disk-check.sh

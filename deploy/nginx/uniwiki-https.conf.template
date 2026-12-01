@@ -1,5 +1,4 @@
-# /etc/nginx/sites-available/uniwiki.conf
-# YOUR_DOMAIN을 실제 도메인으로 바꾼다(sed -i 's/YOUR_DOMAIN/uniwiki.kr/g' ...).
+# ensure-cert.sh가 만드는 설정(직접 고치지 말 것). __DOMAIN__ 인증서가 있을 때 쓴다.
 # 쿼리 문자열(검색어 등)과 요청 본문은 접근 로그에 남기지 않는다.
 log_format uniwiki '$remote_addr - [$time_local] "$request_method $uri $server_protocol" '
                    '$status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time';
@@ -9,36 +8,37 @@ upstream uniwiki_app {
     keepalive 16;
 }
 
+# 80번: 인증서 발급·갱신(어느 도메인이든)과 HTTPS로 보내기
 server {
-    listen 80;
-    listen [::]:80;
-    server_name YOUR_DOMAIN;
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
     }
 
     location / {
-        return 301 https://$host$request_uri;
+        return 301 https://__DOMAIN__$request_uri;
     }
 }
 
 server {
-    # Ubuntu 24.04의 nginx 1.24 기준 문법(1.25 이상이면 'http2 on;'으로 바꿔도 된다)
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
-    server_name YOUR_DOMAIN;
+    # Ubuntu 24.04의 nginx 1.24 문법
+    listen 443 ssl http2 default_server;
+    listen [::]:443 ssl http2 default_server;
+    server_name __DOMAIN__;
 
-    ssl_certificate     /etc/letsencrypt/live/YOUR_DOMAIN/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/YOUR_DOMAIN/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_session_cache shared:SSL:5m;
     ssl_session_timeout 1d;
 
-    # 점검 모드: sudo touch /etc/uniwiki/maintenance 로 켜고, 파일을 지우면 끈다(nginx 재시작 불필요).
+    # 점검 모드: /etc/uniwiki/maintenance 파일이 있으면 점검 화면
     error_page 503 /maintenance.html;
     location = /maintenance.html {
-        root /srv/uniwiki/app/deploy/nginx;
+        root __APP_ROOT__/deploy/nginx;
         internal;
     }
     if (-f /etc/uniwiki/maintenance) {
@@ -48,7 +48,6 @@ server {
     access_log /var/log/nginx/uniwiki-access.log uniwiki;
     error_log  /var/log/nginx/uniwiki-error.log warn;
 
-    # 이미지 업로드 10MB·증빙 10MB + multipart 여유
     client_max_body_size 12m;
     client_body_buffer_size 128k;
 
@@ -57,9 +56,8 @@ server {
     gzip_min_length 1024;
     gzip_types text/css application/javascript application/json image/svg+xml text/plain;
 
-    # 빌드 결과(파일 이름에 해시가 있어 오래 캐시해도 된다)
     location /assets/ {
-        root /srv/uniwiki/app/web/dist;
+        root __APP_ROOT__/web/dist;
         try_files $uri =404;
         expires 1y;
         add_header Cache-Control "public, immutable" always;
@@ -68,11 +66,10 @@ server {
     }
 
     location = /favicon.svg {
-        root /srv/uniwiki/app/web/dist;
+        root __APP_ROOT__/web/dist;
         expires 7d;
     }
 
-    # API·화면은 Node가 처리한다(문서 주소는 링크 미리보기 메타 태그를 넣어 준다).
     # /api/media 응답은 매번 재검증(no-cache)해야 하므로 Nginx에서 캐시하지 않는다.
     location / {
         proxy_pass http://uniwiki_app;

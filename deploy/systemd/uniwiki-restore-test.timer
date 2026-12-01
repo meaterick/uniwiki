@@ -1,0 +1,10 @@
+# 매월 1일 04:30(한국 시간)
+[Unit]
+Description=Run UniWiki restore test monthly
+
+[Timer]
+OnCalendar=*-*-01 04:30:00 Asia/Seoul
+Persistent=true
+
+[Install]
+WantedBy=timers.target

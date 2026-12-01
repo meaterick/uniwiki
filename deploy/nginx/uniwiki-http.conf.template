@@ -1,0 +1,50 @@
+# ensure-cert.sh가 만드는 설정(직접 고치지 말 것). 인증서를 받기 전(도메인 DNS 대기 중)에 쓴다.
+# 이 상태에서는 문서 보기만 되고 로그인은 HTTPS가 준비된 뒤에 된다.
+log_format uniwiki '$remote_addr - [$time_local] "$request_method $uri $server_protocol" '
+                   '$status $body_bytes_sent "$http_referer" "$http_user_agent" $request_time';
+
+upstream uniwiki_app {
+    server 127.0.0.1:3000;
+    keepalive 16;
+}
+
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    error_page 503 /maintenance.html;
+    location = /maintenance.html {
+        root __APP_ROOT__/deploy/nginx;
+        internal;
+    }
+    if (-f /etc/uniwiki/maintenance) {
+        return 503;
+    }
+
+    access_log /var/log/nginx/uniwiki-access.log uniwiki;
+    error_log  /var/log/nginx/uniwiki-error.log warn;
+    client_max_body_size 12m;
+
+    location /assets/ {
+        root __APP_ROOT__/web/dist;
+        try_files $uri =404;
+        expires 1y;
+        add_header Cache-Control "public, immutable" always;
+        access_log off;
+    }
+
+    location / {
+        proxy_pass http://uniwiki_app;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}

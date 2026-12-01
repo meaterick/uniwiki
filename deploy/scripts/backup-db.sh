@@ -45,3 +45,7 @@ fi
 ls -1t "$BACKUP_DIR"/uniwiki-*.sql.gz 2>/dev/null | tail -n +4 | while read -r old; do rm -f "$old" "$old.sha256"; done
 date +%s > "$STATE_DIR/last-backup-success"
 log "백업 완료"
+# 복원 시험을 아직 한 번도 통과하지 않았으면 첫 백업 직후에 바로 해 본다.
+if [ ! -f "$STATE_DIR/restore-test-passed" ] && [ "$label" = daily ] && [ "$TEST_MODE" != 1 ]; then
+  systemctl start --no-block uniwiki-restore-test.service || true
+fi
