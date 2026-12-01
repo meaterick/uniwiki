@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.js",
-    "./markdown": "./src/markdown.js"
+    "./markdown": "./src/markdown.js",
+    "./editor-doc": "./src/editor-doc.js"
   },
   "scripts": {
     "test": "node --test test/*.test.js"

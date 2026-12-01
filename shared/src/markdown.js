@@ -17,7 +17,8 @@ export function mediaUrl(id) {
   return `/api/media/${id}`;
 }
 
-function isAllowedLink(url) {
+/** 문서에 링크로 남길 수 있는 주소인지(http(s)·mailto·사이트 내부 경로·앵커). */
+export function isAllowedLink(url) {
   const value = String(url).trim().toLowerCase();
   if (value.startsWith('http://') || value.startsWith('https://') || value.startsWith('mailto:')) {
     return true;
@@ -51,13 +52,15 @@ function wikilinkRule(state, silent) {
 
   if (!silent) {
     const universitySlug = state.env?.universitySlug;
-    if (universitySlug) {
+    // 편집기 변환(keepWikilinks)에서는 대학 주소 없이도 문서 링크 구조를 남긴다.
+    if (universitySlug || state.env?.keepWikilinks) {
       const open = state.push('link_open', 'a', 1);
       open.attrs = [
-        ['href', documentPath(universitySlug, title)],
+        ['href', universitySlug ? documentPath(universitySlug, title) : '#'],
         ['class', 'wikilink'],
       ];
       open.markup = 'wikilink';
+      open.meta = { title, label };
       const text = state.push('text', '', 0);
       text.content = label;
       state.push('link_close', 'a', -1);
@@ -92,11 +95,12 @@ function videoEmbedRule(state) {
     ) {
       continue;
     }
-    const video = parseVideoUrl(children[0].attrGet('href'));
+    const href = children[0].attrGet('href');
+    const video = parseVideoUrl(href);
     if (!video) continue;
     const embed = new state.Token('video_embed', 'div', 0);
     embed.block = true;
-    embed.meta = video;
+    embed.meta = { ...video, url: href };
     embed.map = tokens[i].map;
     tokens.splice(i, 3, embed);
   }
@@ -213,6 +217,51 @@ export function renderMarkdown(markdown, options = {}) {
   const env = { universitySlug: options.universitySlug ?? null };
   const html = md.render(String(markdown ?? ''), env);
   return { html, headings: env.headings ?? [] };
+}
+
+/**
+ * markdown-it 토큰(블록 + inline children). 편집기 변환에서 쓴다.
+ * env.keepWikilinks가 참이면 [[문서]]를 link 토큰(meta: { title, label })으로 남긴다.
+ */
+export function parseMarkdownTokens(markdown, env = {}) {
+  return md.parse(String(markdown ?? ''), { universitySlug: null, ...env });
+}
+
+/** 한 줄(문단 안쪽) Markdown의 inline 토큰 */
+export function parseInlineTokens(text, env = {}) {
+  const [inline] = md.parseInline(String(text ?? ''), { universitySlug: null, ...env });
+  return inline?.children ?? [];
+}
+
+/**
+ * 글자 전체가 자동 링크 하나로 바뀌면 그 주소(정규화된 href)를, 아니면 null.
+ * 예: "https://a.com" → "https://a.com", "a.com" → "http://a.com"
+ */
+export function wholeTextAutolink(text) {
+  const value = String(text ?? '');
+  if (!value || !md.linkify.test(value)) return null;
+  const matches = md.linkify.match(value);
+  if (!matches || matches.length !== 1) return null;
+  const [match] = matches;
+  if (match.index !== 0 || match.lastIndex !== value.length) return null;
+  const href = md.normalizeLink(match.url);
+  return md.validateLink(href) ? href : null;
+}
+
+/** 링크 주소를 렌더링 때와 같은 형태(퍼센트 인코딩·퓨니코드)로 정규화한다. */
+export function normalizeLinkHref(href) {
+  return md.normalizeLink(String(href ?? ''));
+}
+
+/** 정규화된 링크 주소를 사람이 읽는 형태로 되돌린다(예: %EC%84%9C… → 서…). 다시 정규화하면 같은 주소가 된다. */
+export function readableLinkHref(href) {
+  const value = String(href ?? '');
+  try {
+    const readable = md.normalizeLinkText(value);
+    return md.normalizeLink(readable) === md.normalizeLink(value) ? readable : value;
+  } catch {
+    return value;
+  }
 }
 
 function walkInline(markdown, visit) {
