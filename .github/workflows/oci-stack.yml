@@ -1,0 +1,30 @@
+# OCI Resource Manager용 설치 스택(deploy/oci)을 zip으로 묶어 릴리스 'oci-stack'에 올린다.
+# README의 'Deploy to Oracle Cloud' 버튼이 이 파일을 쓴다.
+name: OCI stack
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/oci/**'
+      - '.github/workflows/oci-stack.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 스택 묶기
+        run: cd deploy/oci && zip -r ../../uniwiki-oci-stack.zip . -x '.terraform*' '*.tfstate*'
+      - name: 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view oci-stack >/dev/null 2>&1 || \
+            gh release create oci-stack --title "OCI 설치 스택" --latest=false \
+              --notes "OCI Resource Manager로 UniWiki 서버를 만드는 스택입니다. README의 'Deploy to Oracle Cloud' 버튼을 누르세요."
+          gh release upload oci-stack uniwiki-oci-stack.zip --clobber

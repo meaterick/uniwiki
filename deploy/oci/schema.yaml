@@ -1,0 +1,129 @@
+title: "UniWiki"
+description: "대학별 학교생활 위키 UniWiki를 설치합니다. 네트워크·서버·백업 버킷·권한을 한 번에 만들고, 서버는 첫 부팅 때 스스로 설치를 마칩니다."
+schemaVersion: 1.1.0
+version: "20261201"
+
+variableGroups:
+  - title: "필수 입력"
+    variables:
+      - compartment_ocid
+      - domain
+      - admin_emails
+  - title: "서버"
+    variables:
+      - instance_shape
+      - flex_ocpus
+      - flex_memory_gbs
+      - availability_domain_number
+      - boot_volume_gbs
+      - ssh_public_key
+      - ssh_source_cidr
+  - title: "고급"
+    variables:
+      - letsencrypt_email
+      - auto_deploy
+      - create_iam
+      - log_retention_days
+      - repo_url
+      - branch
+      - name_prefix
+  - title: "자동으로 채워지는 값"
+    visible: false
+    variables:
+      - tenancy_ocid
+      - region
+
+variables:
+  compartment_ocid:
+    type: oci:identity:compartment:id
+    title: "구획(Compartment)"
+    required: true
+  domain:
+    type: string
+    title: "도메인"
+    description: "예: uniwiki.kr (소문자). 설치 후 출력되는 IP로 DNS A 레코드를 지정하세요."
+    required: true
+    pattern: "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$"
+  admin_emails:
+    type: string
+    title: "운영자 Google 이메일"
+    description: "쉼표로 여러 개. 이 Google 계정으로 가입하면 운영자가 됩니다(설정 화면에서도 바꿀 수 있음)."
+  instance_shape:
+    type: enum
+    title: "서버 종류"
+    description: "Always Free: E2.1.Micro(1GB) 또는 A1.Flex(ARM, 리전에 따라 자리가 없을 수 있음)"
+    enum:
+      - VM.Standard.E2.1.Micro
+      - VM.Standard.A1.Flex
+    default: VM.Standard.E2.1.Micro
+    required: true
+  flex_ocpus:
+    type: integer
+    title: "OCPU (A1.Flex)"
+    minimum: 1
+    maximum: 4
+    default: 1
+    visible:
+      eq:
+        - instance_shape
+        - "VM.Standard.A1.Flex"
+  flex_memory_gbs:
+    type: integer
+    title: "메모리 GB (A1.Flex)"
+    minimum: 1
+    maximum: 24
+    default: 6
+    visible:
+      eq:
+        - instance_shape
+        - "VM.Standard.A1.Flex"
+  availability_domain_number:
+    type: integer
+    title: "가용성 도메인 번호"
+    description: "서울·춘천 리전은 1"
+    minimum: 1
+    maximum: 3
+    default: 1
+  boot_volume_gbs:
+    type: integer
+    title: "디스크 GB"
+    minimum: 50
+    maximum: 200
+    default: 50
+  ssh_public_key:
+    type: oci:core:ssh:publickey
+    title: "(선택) 비상용 SSH 공개 키"
+    description: "비워 두면 22번 포트를 열지 않습니다. 평소 운영에는 필요 없습니다."
+    required: false
+  ssh_source_cidr:
+    type: string
+    title: "SSH 허용 IP 범위"
+    default: "0.0.0.0/0"
+  letsencrypt_email:
+    type: string
+    title: "인증서 안내 이메일(선택)"
+  auto_deploy:
+    type: boolean
+    title: "main 브랜치에 병합되면 테스트 통과 후 자동 배포"
+    default: true
+  create_iam:
+    type: boolean
+    title: "백업·로그 업로드 권한 만들기(테넌시 관리자 필요)"
+    default: true
+  log_retention_days:
+    type: integer
+    title: "로그 보관 일수"
+    minimum: 30
+    default: 365
+  repo_url:
+    type: string
+    title: "코드 저장소"
+    default: "https://github.com/meaterick/uniwiki.git"
+  branch:
+    type: string
+    title: "배포 브랜치"
+    default: "main"
+  name_prefix:
+    type: string
+    title: "리소스 이름 앞부분"
+    default: "uniwiki"

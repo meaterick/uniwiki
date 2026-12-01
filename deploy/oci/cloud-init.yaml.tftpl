@@ -1,0 +1,19 @@
+#cloud-config
+# UniWiki 첫 부팅 설치. 입력값을 파일로 쓰고 저장소의 deploy/bootstrap.sh를 실행한다.
+write_files:
+  - path: /etc/uniwiki/bootstrap.env
+    owner: root:root
+    permissions: '0600'
+    content: |
+      REPO_URL=${repo_url}
+      BRANCH=${branch}
+      DOMAIN=${domain}
+      ADMIN_EMAILS=${admin_emails}
+      LETSENCRYPT_EMAIL=${letsencrypt_email}
+      SETUP_TOKEN=${setup_token}
+      AUTO_DEPLOY=${auto_deploy}
+      OCI_NAMESPACE=${namespace}
+      BACKUP_BUCKET=${backup_bucket}
+      LOG_BUCKET=${log_bucket}
+runcmd:
+  - [bash, -c, "curl -fsSL --retry 30 --retry-delay 10 --retry-all-errors '${bootstrap_url}' -o /root/uniwiki-bootstrap.sh && bash /root/uniwiki-bootstrap.sh 2>&1 | tee -a /var/log/uniwiki-bootstrap.log"]
