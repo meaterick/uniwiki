@@ -2,12 +2,13 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
-  EVIDENCE_TYPES,
   EVIDENCE_TYPE_LABELS,
+  EVIDENCE_TYPES,
   LIMITS,
-  MEMBER_TYPES,
   MEMBER_TYPE_LABELS,
+  MEMBER_TYPES,
   REJECT_REASON_LABELS,
+  universityPath,
   VERIFICATION_STATUS_LABELS,
 } from '@uniwiki/shared';
 import { api } from '../api.js';
@@ -162,7 +163,7 @@ function AccountContent() {
             <ul className="guidelines">
               {user.memberships.map((m) => (
                 <li key={m.universityId}>
-                  <Link to={`/u/${m.slug}`}>{m.name}</Link> <MemberBadge type={m.memberType} />
+                  <Link to={universityPath(m.slug)}>{m.name}</Link> <MemberBadge type={m.memberType} />
                 </li>
               ))}
             </ul>

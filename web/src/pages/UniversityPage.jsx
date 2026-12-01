@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { DOC_TYPE_LABELS, documentPath } from '@uniwiki/shared';
+import { DOC_TYPE_LABELS, documentPath, universityPath } from '@uniwiki/shared';
 import { qs } from '../api.js';
 import { useAuth } from '../app-state.jsx';
 import { useApi, useDocumentTitle } from '../hooks.js';
@@ -86,7 +86,7 @@ export function UniversityPage() {
               <option value="title">가나다순</option>
             </select>
             {u.viewer.isMember ? (
-              <Link className="btn btn--primary" to={`/u/${u.slug}/new${type === 'PROFESSOR' ? '?type=PROFESSOR' : ''}`}>
+              <Link className="btn btn--primary" to={`${universityPath(u.slug)}/new${type === 'PROFESSOR' ? '?type=PROFESSOR' : ''}`}>
                 새 문서 만들기
               </Link>
             ) : null}
@@ -102,7 +102,7 @@ export function UniversityPage() {
             ) : (
               <>
                 {u.name} 학생이라면 로그인하고 학생 인증을 마치면 문서를 쓸 수 있어요.{' '}
-                <Link to={`/login?returnTo=${encodeURIComponent(`/u/${u.slug}`)}`}>로그인</Link>
+                <Link to={`/login?returnTo=${encodeURIComponent(universityPath(u.slug))}`}>로그인</Link>
               </>
             )}
           </p>
@@ -114,7 +114,7 @@ export function UniversityPage() {
           <div className="empty">
             <p>아직 {DOC_TYPE_LABELS[type]}가 없습니다.</p>
             {u.viewer.isMember && (
-              <Link className="btn btn--primary" to={`/u/${u.slug}/new${type === 'PROFESSOR' ? '?type=PROFESSOR' : ''}`}>
+              <Link className="btn btn--primary" to={`${universityPath(u.slug)}/new${type === 'PROFESSOR' ? '?type=PROFESSOR' : ''}`}>
                 첫 문서 만들기
               </Link>
             )}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import { DOC_TYPE_LABELS, documentPath } from '@uniwiki/shared';
+import { DOC_TYPE_LABELS, documentPath, universityPath } from '@uniwiki/shared';
 import { useAuth } from '../app-state.jsx';
 import { useApi, useDocumentTitle } from '../hooks.js';
 import { formatDateTime, timeAgo } from '../format.js';
@@ -25,7 +25,7 @@ function MissingDocument({ univ, title }) {
           <div className="empty" style={{ marginTop: 20 }}>
             <p>{u.name}에 아직 이 문서가 없습니다.</p>
             {u.viewer.isMember ? (
-              <Link className="btn btn--primary" to={`/u/${u.slug}/new?title=${encodeURIComponent(title)}`}>
+              <Link className="btn btn--primary" to={`${universityPath(u.slug)}/new?title=${encodeURIComponent(title)}`}>
                 이 제목으로 문서 만들기
               </Link>
             ) : user ? (

@@ -26,6 +26,38 @@ export const TITLE_ERROR_MESSAGES = {
   TITLE_INVALID_CHARS: '제목에 / \\ ? # % < > [ ] { } | " ` ^ 문자는 쓸 수 없고, 마침표로 시작할 수 없습니다.',
 };
 
+// 대학 주소 코드(/u/{코드}): 한글·영문·숫자·하이픈 2~40자. 숫자만으로는 만들 수 없다(대학 번호와 구분).
+const UNIVERSITY_SLUG_PATTERN = /^[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,38})[\p{L}\p{N}]$/u;
+export const UNIVERSITY_SLUG_MAX = 40;
+
+/** 대학 주소 코드 비교·저장용 정규화: NFC, 앞뒤 공백 제거, 영문 소문자 */
+export function normalizeUniversitySlug(input) {
+  return String(input ?? '')
+    .normalize('NFC')
+    .trim()
+    .toLowerCase();
+}
+
+/** 정규화된 대학 주소 코드가 올바르면 true */
+export function isValidUniversitySlug(slug) {
+  return UNIVERSITY_SLUG_PATTERN.test(slug) && !/^[0-9]+$/.test(slug) && !/--/.test(slug);
+}
+
+/**
+ * 대학 이름으로 주소 코드를 만든다. 코드를 따로 정하지 않은 대학에 쓴다.
+ * 예: '서울대' → '서울대', 'KAIST' → 'kaist', 'Seoul National Univ.' → 'seoul-national-univ'
+ * 쓸 수 있는 글자가 2자보다 적으면 null.
+ */
+export function makeUniversitySlug(name) {
+  let slug = normalizeUniversitySlug(name)
+    .replace(/[^\p{L}\p{N}\s-]+/gu, ' ')
+    .trim()
+    .replace(/[\s-]+/gu, '-');
+  slug = [...slug].slice(0, UNIVERSITY_SLUG_MAX).join('').replace(/^-+|-+$/g, '');
+  if (/^[0-9]+$/.test(slug)) slug = [...`u-${slug}`].slice(0, UNIVERSITY_SLUG_MAX).join('');
+  return isValidUniversitySlug(slug) ? slug : null;
+}
+
 export function universityPath(universitySlug) {
   return `/u/${encodeURIComponent(universitySlug)}`;
 }

@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   DOC_TYPE_LABELS,
+  documentPath,
+  extractMediaIds,
   GENERAL_GUIDELINES,
   LIMITS,
+  normalizeTitle,
   PROFESSOR_GUIDELINES,
   PROFESSOR_TEMPLATE,
   TITLE_ERROR_MESSAGES,
-  documentPath,
-  extractMediaIds,
-  normalizeTitle,
+  universityPath,
   validateTitle,
 } from '@uniwiki/shared';
 import { api } from '../api.js';
@@ -290,7 +291,7 @@ export function NewDocumentPage() {
           summary={summary}
           onSummary={setSummary}
           onSave={save}
-          onCancel={() => navigate(`/u/${u.slug}`)}
+          onCancel={() => navigate(universityPath(u.slug))}
           busy={busy}
           fieldError={errors.summary}
           saveLabel="문서 만들기"
