@@ -5,8 +5,16 @@
 
 - 명세서: [docs/development-spec.md](docs/development-spec.md)
 - 결정 기록(인터뷰 확정 사항·기본값·미정 항목): [docs/decisions.md](docs/decisions.md)
-- **서버에서 할 일(OCI 배포·운영)**: [docs/server-setup.md](docs/server-setup.md)
+- **서버 준비(OCI, 사람이 할 일 3가지)**: [docs/server-setup.md](docs/server-setup.md)
 - API: [docs/api.md](docs/api.md)
+
+## 서버 만들기
+
+[![Deploy to Oracle Cloud](https://oci-resourcemanager-plugin.plugins.oci.oraclecloud.com/latest/deploy-to-oracle-cloud.svg)](https://cloud.oracle.com/resourcemanager/stacks/create?zipUrl=https://github.com/meaterick/uniwiki/releases/download/oci-stack/uniwiki-oci-stack.zip)
+
+버튼으로 OCI 스택을 만들고(도메인·운영자 이메일만 입력), 출력된 IP로 DNS를 지정한 뒤 설정 링크에서 Google 로그인을 연결하면 끝입니다.
+설치·HTTPS·백업·로그 이관·경보는 자동이고, `main`에 병합된 커밋은 테스트를 통과하면 서버가 몇 분 안에 자동으로 배포합니다(실패하면 이전 버전으로 되돌림).
+자세한 내용은 [docs/server-setup.md](docs/server-setup.md)를 보세요.
 
 ## 구성
 
@@ -15,7 +23,7 @@
 | `shared/` | 서버·화면 공통: Markdown 렌더링·정화 규칙(문서와 미리보기가 같은 규칙), 제목·영상 규칙, 상수 |
 | `server/` | Node.js(Express 5) API, MySQL 마이그레이션, 서비스 로직, 통합 테스트 |
 | `web/` | React 19 + Vite 화면 |
-| `deploy/` | Nginx·systemd·MySQL·logrotate 설정, 백업·복원·로그 이관·경보·배포 스크립트 |
+| `deploy/` | 서버 자동 설치(`bootstrap.sh`), OCI 스택(`oci/`), 자동 배포·HTTPS·백업·복원 시험·로그 이관·경보 스크립트와 systemd 유닛 |
 | `scripts/` | 개발 실행, 브라우저 종단 점검, 오픈소스 라이선스 목록 생성 |
 
 주요 기능(첫 공개 범위):

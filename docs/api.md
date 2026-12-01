@@ -130,6 +130,19 @@
 
 `actionType`: `HIDE_REVISION`, `UNHIDE_REVISION`, `HIDE_DOCUMENT`, `UNHIDE_DOCUMENT`, `HIDE_MEDIA`, `UNHIDE_MEDIA`, `RESOLVE_CASE`, `DISMISS_CASE`
 
+## 사이트 설정(웹 설정 화면)
+
+권한: 설치 때 만든 설정 토큰(`X-Setup-Token` 헤더) 또는 운영자 로그인. 운영 환경에서는 HTTPS 요청만 받습니다(`403 HTTPS_REQUIRED`).
+
+| 메서드 | 경로 | 설명 |
+| --- | --- | --- |
+| GET | `/setup/status` | 누구나: `{ setupRequired, googleConfigured, hasAdmin, origin, redirectUri, domain: { current, requested, pending } }` |
+| GET | `/setup/settings` | 현재 설정(보안 비밀·웹훅 값은 돌려주지 않고 `…Set: true`만), 운영자 목록 |
+| PUT | `/setup/settings` | `{ googleClientId?, googleClientSecret?(빈 값이면 유지), adminEmails?(배열 또는 쉼표 문자열), discordWebhookUrl?('' = 지움), domain?('' = 지움) }`. 이미 가입한 운영자 이메일 회원은 즉시 운영자가 됨 |
+| DELETE | `/setup/admins/{userId}` | 운영자 회수(운영자 이메일 목록에서도 뺌). 마지막 운영자는 `409 LAST_ADMIN` |
+
 ## 기타
 
 `GET /health` → `{ "status": "ok" }` (DB 연결 포함 상태 확인)
+
+`GET /admin/summary`의 `release`: 배포된 커밋과 시각 `{ sha, ref, deployedAt }`
