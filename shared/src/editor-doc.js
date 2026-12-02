@@ -79,7 +79,8 @@ export function markdownToDoc(markdown) {
         );
         break;
       case 'list_item_open':
-        open({ type: 'listItem' }, token);
+        // 할 일 항목([ ]·[x])은 표시를 남겨 두었다가 목록을 닫을 때 할 일 목록으로 바꾼다.
+        open(token.meta?.task ? { type: 'listItem', attrs: { task: token.meta.task } } : { type: 'listItem' }, token);
         break;
       case 'table_open':
         open({ type: 'table' }, token);
@@ -178,6 +179,13 @@ function finishNode(node) {
   switch (node.type) {
     case 'listItem':
       if (!node.content?.length || node.content[0].type !== 'paragraph') (node.content ??= []).unshift({ type: 'paragraph' });
+      break;
+    case 'bulletList':
+      // 모든 항목이 할 일이면 편집기의 할 일 목록(체크 상자)으로 만든다. 섞여 있으면 항목 표시만 남긴다.
+      if (node.content?.length && node.content.every((item) => item.attrs?.task)) {
+        node.type = 'taskList';
+        node.content = node.content.map((item) => ({ type: 'taskItem', attrs: { checked: item.attrs.task !== ' ' }, content: item.content }));
+      }
       break;
     case 'blockquote':
     case 'tableHeader':
@@ -344,7 +352,12 @@ function topLevelChildren(doc) {
 }
 
 function isListType(type) {
-  return type === 'bulletList' || type === 'orderedList';
+  return type === 'bulletList' || type === 'orderedList' || type === 'taskList';
+}
+
+// 글머리 목록과 할 일 목록은 같은 기호(- * +)를 써서, 붙어 있으면 한 목록으로 합쳐진다.
+function sameListFamily(a, b) {
+  return Boolean(a && b) && (a === 'orderedList') === (b === 'orderedList');
 }
 
 function listMarker(type, marker) {
@@ -382,8 +395,8 @@ function assemble(items, sourceMap) {
       // 같은 종류의 목록이 붙으면 한 목록으로 합쳐지므로 표시 기호를 달리한다.
       const next = items[i + 1];
       const avoid = new Set();
-      if (prev?.list?.type === item.list.type && !consecutive) avoid.add(prev.list.marker);
-      if (item.source < 0 && next?.source >= 0 && next.list?.type === item.list.type) avoid.add(next.list.marker);
+      if (sameListFamily(prev?.list?.type, item.list.type) && !consecutive) avoid.add(prev.list.marker);
+      if (item.source < 0 && next?.source >= 0 && sameListFamily(next.list?.type, item.list.type)) avoid.add(next.list.marker);
       if (avoid.has(item.list.marker)) {
         const options = item.list.type === 'orderedList' ? ORDERED_MARKERS : BULLET_MARKERS;
         const marker = options.find((option) => !avoid.has(option)) ?? item.list.marker;
@@ -435,7 +448,7 @@ function serializeBlocks(nodes, ctx) {
     let text;
     if (isListType(node.type)) {
       let marker = listMarker(node.type, node.attrs?.marker);
-      if (prevList?.type === node.type && prevList.marker === marker) {
+      if (sameListFamily(prevList?.type, node.type) && prevList.marker === marker) {
         const options = node.type === 'orderedList' ? ORDERED_MARKERS : BULLET_MARKERS;
         marker = options.find((option) => option !== prevList.marker) ?? marker;
       }
@@ -463,6 +476,7 @@ function serializeBlock(node, ctx) {
       return prefixLines(serializeBlocks(node.content, { list: false, tight: false }), '> ', '> ', { bare: '>', empty: '>' });
     case 'bulletList':
     case 'orderedList':
+    case 'taskList':
       return serializeList(node, ctx, listMarker(node.type, node.attrs?.marker));
     case 'codeBlock':
       return serializeCodeBlock(node);
@@ -525,13 +539,28 @@ function canBeTight(list) {
   });
 }
 
+function taskState(item) {
+  if (item.type === 'taskItem') return item.attrs?.checked ? 'x' : ' ';
+  const task = item.attrs?.task;
+  if (task === ' ') return ' ';
+  return task === 'x' || task === 'X' ? 'x' : null;
+}
+
 function serializeList(node, ctx, marker) {
   const ordered = node.type === 'orderedList';
   const start = ordered ? Math.max(0, Math.min(999999999, Number(node.attrs?.start ?? 1) || 0)) : 0;
   const tight = canBeTight(node);
   const items = (node.content ?? []).map((item, index) => {
     const bullet = ordered ? `${start + index}${marker}` : marker;
-    const body = serializeBlocks(item.content, { list: true, tight });
+    let body = serializeBlocks(item.content, { list: true, tight });
+    const task = taskState(item);
+    if (task !== null) {
+      // 할 일 표시는 첫 문단 앞에 붙인다. 첫 블록이 문단이 아니면 표시만 한 줄에 둔다.
+      const box = `[${task}]`;
+      const first = item.content?.[0];
+      const textFirst = first?.type === 'paragraph' && !isBlank(first);
+      body = !body ? box : textFirst ? `${box} ${body}` : `${box}\n${body}`;
+    }
     return prefixLines(body, `${bullet} `, ' '.repeat(bullet.length + 1), { bare: bullet });
   });
   return items.join(tight ? '\n' : '\n\n');

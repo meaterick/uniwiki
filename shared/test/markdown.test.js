@@ -126,3 +126,29 @@ test('브라우저 정화 단계는 허용 목록 밖의 iframe·이미지를 �
   assert.ok(again.includes('<iframe'));
   assert.ok(again.includes('class="align-center"'));
 });
+
+test('할 일 목록: [ ]·[x]로 시작하는 항목은 읽기 전용 체크 상자가 된다', () => {
+  const out = html('- [ ] 할 일\n- [x] 한 일\n- 그냥 항목\n\n1. [X] 번호 할 일\n\n- \\[ \\] 글자 그대로\n\n[ ] 문단은 아님');
+  assert.match(out, /<ul class="contains-task-list">\s*<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled>할 일<\/li>/);
+  assert.match(out, /<input type="checkbox" class="task-list-item-checkbox" disabled checked>한 일/);
+  assert.match(out, /<li>그냥 항목<\/li>/);
+  assert.match(out, /<ol class="contains-task-list">/);
+  assert.match(out, /<li>\[ \] 글자 그대로<\/li>/);
+  assert.match(out, /<p>\[ \] 문단은 아님<\/p>/);
+  assert.equal(extractText('- [ ] 할 일\n- [x] 한 일'), '할 일\n한 일');
+});
+
+test('정화 단계는 할 일 체크 상자만 남기고 다른 입력 요소는 지운다', () => {
+  const { window } = new JSDOM('');
+  const DOMPurify = createDOMPurify(window);
+  const clean = sanitizeRenderedHtml(
+    DOMPurify,
+    '<ul><li><input type="checkbox" checked onclick="alert(1)" name="x">a</li><li><input type="text" value="x"><input type="image" src="https://evil.example/x.png"></li></ul>',
+  );
+  assert.match(clean, /<input type="checkbox" checked="" disabled="">/);
+  assert.ok(!clean.includes('onclick'));
+  assert.ok(!clean.includes('type="text"'));
+  assert.ok(!clean.includes('evil.example'));
+  const rendered = sanitizeRenderedHtml(DOMPurify, html('- [x] 끝냄'));
+  assert.match(rendered, /<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled="" checked="">끝냄<\/li>/);
+});

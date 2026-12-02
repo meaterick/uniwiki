@@ -34,6 +34,24 @@ async function step(name, fn) {
   } catch (error) {
     results.push(['FAIL', name, error.message]);
     console.log(`FAIL ${name}\n     ${error.message.split('\n')[0]}`);
+    await describeOpenPages(name);
+  }
+}
+
+// 실패한 단계의 원인을 볼 수 있게 열린 화면의 주소·글자(·스크린샷)를 남긴다.
+async function describeOpenPages(name) {
+  const pages = browser.contexts().flatMap((context) => context.pages());
+  for (const [index, page] of pages.entries()) {
+    try {
+      const text = (await page.locator('body').innerText({ timeout: 2000 })).replace(/\s+/g, ' ').slice(0, 200);
+      console.log(`     [화면 ${index}] ${page.url()} — ${text}`);
+      if (SHOTS) {
+        fs.mkdirSync(SHOTS, { recursive: true });
+        await page.screenshot({ path: path.join(SHOTS, `fail-${results.length}-${index}.png`), fullPage: true });
+      }
+    } catch {
+      // 닫히는 중인 화면은 건너뛴다
+    }
   }
 }
 
@@ -56,7 +74,7 @@ async function devLogin(browser, email, options = {}) {
 /** 편집 화면을 열고 편집 방식을 고른다: 'markdown'(원문) 또는 'rich'(문서 편집기, 기본) */
 async function openEditor(page, title, mode = 'markdown') {
   await page.goto(`${BASE}${doc(title, '/edit')}`);
-  await page.getByRole('tab', { name: mode === 'markdown' ? 'Markdown' : '편집기' }).click();
+  await page.getByRole('tab', { name: mode === 'markdown' ? 'Markdown' : '편집', exact: true }).click();
   await page.locator(mode === 'markdown' ? '#editor-input' : '.rich__content').waitFor();
 }
 
@@ -157,24 +175,35 @@ try {
     await page.getByRole('tab', { name: 'Markdown' }).click();
     const current = await (await page.request.get(`${BASE}/api/universities/snu/documents/by-title/${encodeURIComponent(title)}`)).json();
     assert.equal(await page.locator('#editor-input').inputValue(), current.revision.markdown, '손대지 않은 문서는 원문 그대로여야 한다');
-    await page.getByRole('tab', { name: '편집기' }).click();
+    await page.getByRole('tab', { name: '편집', exact: true }).click();
     await page.locator('.rich__content').click();
     await page.keyboard.press('Control+End');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
-    await page.selectOption('select[aria-label="문단 모양"]', 'h2');
+    await page.click('button[aria-label="큰 제목"]');
     await page.keyboard.type(`편집기 ${stamp}`);
     await page.keyboard.press('Enter');
     await page.keyboard.type('이건');
-    await page.keyboard.press('Control+B');
+    // 굵게 버튼을 누르고 입력하면 **글자**가 아니라 글자 자체가 굵게 들어간다
+    await page.click('button[aria-label="굵게"]');
     await page.keyboard.type('(중요)');
-    await page.keyboard.press('Control+B');
+    await page.click('button[aria-label="굵게"]');
+    assert.match(await page.locator('.rich__content').innerHTML(), /<strong>\(중요\)<\/strong>/);
+    assert.equal((await page.locator('.rich__content').innerText()).includes('**'), false);
     await page.keyboard.type('합니다 학생식당');
     for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
     await page.keyboard.press('Control+K');
     await page.locator('#link-doc-title').waitFor(); // 주소를 비우면 문서 링크
     await page.click('.link-form button[type=submit]');
     await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.click('button[aria-label="할 일 목록"]');
+    await page.keyboard.type(`할 일 ${stamp}`);
+    const lastTask = page.locator('.rich__content ul[data-type="taskList"] li').last();
+    await lastTask.locator('input[type=checkbox]').check();
+    await lastTask.locator('p').click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
     await page.keyboard.press('Enter');
     await page.click('button[aria-label="표 넣기"]');
     await page.keyboard.type('구분');
@@ -187,6 +216,9 @@ try {
     await body.getByRole('heading', { name: `편집기 ${stamp}` }).waitFor();
     assert.match(await body.innerHTML(), /이건\(<strong>중요<\/strong>\)합니다 <a href="[^"]+" class="wikilink">학생식당<\/a>/);
     assert.equal(await body.locator('th', { hasText: `a|b ${stamp}` }).count(), 1);
+    const task = body.locator('li.task-list-item', { hasText: `할 일 ${stamp}` });
+    assert.equal(await task.count(), 1);
+    assert.equal(await task.locator('input[type=checkbox]').isChecked(), true);
     assert.equal((await body.innerText()).includes('**'), false, '강조 기호가 글자로 남으면 안 된다');
   });
 

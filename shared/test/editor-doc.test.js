@@ -46,6 +46,7 @@ const CORPUS = [
   '## 빈 줄 많은 문서\n\n\n\n문단\n\n\n',
   '- [[문서]] 안의 **굵은 [링크](https://a.com)** 와 `코드`\n- ![](/api/media/3)\n',
   '| a |\n| --- |\n| `x\\|y` |\n| p\\|q |\n',
+  '- [ ] 할 일\n- [x] 한 일 **굵게**\n  - [ ] 안쪽 할 일\n\n* [ ] 섞인 목록\n* 그냥 항목\n\n1. [x] 번호 할 일\n2. [ ] 둘\n',
 ];
 
 test('손대지 않은 문서는 바이트까지 그대로 돌아온다', () => {
@@ -229,4 +230,21 @@ test('무작위 문단: 서식이 어떻든 보이는 글자는 그대로다', (
     assert.equal(actual, expected, `${JSON.stringify(paragraph)}\n→ ${JSON.stringify(out)}\n→ ${html}`);
     assert.equal((html.match(/<p>/g) ?? []).length <= 1, true, out);
   }
+});
+
+test('할 일 목록: 편집기의 체크 상자로 열리고 [ ]·[x]로 저장된다', () => {
+  const { doc: d } = markdownToDoc('- [ ] 할 일\n- [x] 한 일\n');
+  assert.deepEqual(d.content[0].type, 'taskList');
+  assert.deepEqual(d.content[0].content.map((item) => item.attrs.checked), [false, true]);
+  const fromEditor = doc({
+    type: 'taskList',
+    content: [
+      { type: 'taskItem', attrs: { checked: true }, content: [p(t('장보기'))] },
+      { type: 'taskItem', attrs: { checked: false }, content: [p()] },
+    ],
+  });
+  assert.equal(docToMarkdown(fromEditor), '- [x] 장보기\n- [ ]\n');
+  // 일반 목록 글자가 [ ]로 시작하면 할 일이 되지 않게 escape한다
+  const plain = doc({ type: 'bulletList', content: [{ type: 'listItem', content: [p(t('[ ] 글자 그대로'))] }] });
+  assert.equal(render(docToMarkdown(plain)), '<ul>\n<li>[ ] 글자 그대로</li>\n</ul>\n');
 });

@@ -6,6 +6,7 @@
 // - 이미지는 서버에 올린 처리본(/api/media/{id})만 표시한다. 외부 이미지는 링크로 바꾼다.
 // - 영상은 YouTube만 임베드한다. 주소만 단독으로 쓴 문단이나 ![설명](영상 주소) 형식을 쓴다.
 // - [[문서 제목]] / [[문서 제목|보일 글자]] 는 같은 대학의 문서 링크가 된다.
+// - 목록 항목을 [ ] / [x] 로 시작하면 할 일 목록(체크 상자)이 된다.
 import MarkdownIt from 'markdown-it';
 import { normalizeTitle, validateTitle, documentPath } from './title.js';
 import { parseVideoUrl, videoEmbedUrl } from './video.js';
@@ -106,6 +107,36 @@ function videoEmbedRule(state) {
   }
 }
 
+// 할 일 목록(GFM): 목록 항목이 [ ] 또는 [x]로 시작하면 체크 상자를 붙인다. 문서에서는 읽기 전용이다.
+// 원문 기준으로 판단하므로 \[ \] 처럼 역슬래시를 붙인 것은 글자 그대로 둔다.
+const TASK_MARKER = /^\[([ xX])\](?=\s|$)/;
+
+function taskListRule(state) {
+  const { tokens } = state;
+  for (let i = 2; i < tokens.length; i++) {
+    const inline = tokens[i];
+    if (inline.type !== 'inline' || tokens[i - 1].type !== 'paragraph_open' || tokens[i - 2].type !== 'list_item_open') continue;
+    const match = TASK_MARKER.exec(inline.content);
+    const first = inline.children?.[0];
+    if (!match || first?.type !== 'text' || !first.content.startsWith(match[0])) continue;
+    first.content = first.content.slice(match[0].length).replace(/^[ \t]/, '');
+    const checked = match[1] !== ' ';
+    const box = new state.Token('task_checkbox', 'input', 0);
+    box.meta = { checked };
+    inline.children.unshift(box);
+    const item = tokens[i - 2];
+    item.attrJoin('class', 'task-list-item');
+    item.meta = { ...(item.meta ?? {}), task: checked ? 'x' : ' ' };
+    for (let j = i - 3; j >= 0; j--) {
+      const list = tokens[j];
+      if ((list.type === 'bullet_list_open' || list.type === 'ordered_list_open') && list.level === item.level - 1) {
+        if (!(list.attrGet('class') ?? '').includes('contains-task-list')) list.attrJoin('class', 'contains-task-list');
+        break;
+      }
+    }
+  }
+}
+
 function headingIdRule(state) {
   const used = new Map();
   const headings = [];
@@ -148,11 +179,15 @@ function createMarkdown() {
 
   md.validateLink = isAllowedLink;
   md.inline.ruler.before('link', 'wikilink', wikilinkRule);
+  md.core.ruler.push('task_lists', taskListRule);
   md.core.ruler.push('video_embed', videoEmbedRule);
   md.core.ruler.push('heading_ids', headingIdRule);
 
   md.renderer.rules.video_embed = (tokens, idx) =>
     `<div class="video-embed">${videoIframe(tokens[idx].meta, null, escapeHtml)}</div>\n`;
+
+  md.renderer.rules.task_checkbox = (tokens, idx) =>
+    `<input type="checkbox" class="task-list-item-checkbox" disabled${tokens[idx].meta?.checked ? ' checked' : ''}>`;
 
   md.renderer.rules.image = (tokens, idx, options, env, self) => {
     const token = tokens[idx];

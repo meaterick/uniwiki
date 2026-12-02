@@ -1,25 +1,19 @@
-/* 문서 편집기(워드·구글 문서 방식). 본문은 문서 보기와 같은 .md 서식을 그대로 쓴다. */
-
-.rich {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-  background: var(--paper);
-}
+/* 본문 편집기: 제목 아래 한 줄 서식 도구, 그 아래 서식이 바로 보이는 본문.
+   본문 글자는 문서 보기와 같은 .md 서식을 그대로 쓴다. */
 
 .rich--loading {
-  padding: 48px 16px;
+  padding: 40px 0;
   text-align: center;
   color: var(--muted);
 }
 
-/* 도구 모음은 스크롤해도 화면 위에 붙어 있다 */
+/* 서식 도구는 스크롤해도 화면 위에 붙어 있다 */
 .rich__bars {
   position: sticky;
   top: 0;
   z-index: 5;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
-  border-radius: var(--radius-m) var(--radius-m) 0 0;
 }
 
 .rich__toolbar {
@@ -27,14 +21,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  padding: 6px 8px;
+  padding: 8px 0;
 }
 
 @media (max-width: 700px) {
   .rich__toolbar {
     flex-wrap: nowrap;
     overflow-x: auto;
-    scrollbar-width: thin;
+    scrollbar-width: none;
   }
 }
 
@@ -43,14 +37,14 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 34px;
-  height: 34px;
+  gap: 5px;
+  min-width: 36px;
+  height: 36px;
   padding: 0 7px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
+  border: 0;
+  border-radius: 6px;
   background: none;
-  color: var(--ink);
+  color: var(--muted);
   font: inherit;
   font-size: var(--step--1);
   white-space: nowrap;
@@ -59,48 +53,54 @@
 }
 
 .rich-tool:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
 .rich-tool[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--accent) 16%, var(--paper));
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .rich-tool:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
+}
+
+.rich-tool--glyph {
+  font-family: var(--font-sans);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.rich-tool--text {
+  padding: 0 10px;
 }
 
 .rich-sep {
   flex: none;
   width: 1px;
-  height: 22px;
-  margin: 0 4px;
+  height: 26px;
+  margin: 0 10px;
   background: var(--line);
 }
 
-.rich-select {
+.rich__uploading {
   flex: none;
-  height: 34px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
+  margin-left: 8px;
   font-size: var(--step--1);
+  color: var(--muted);
 }
 
-/* 선택한 것에 맞춰 나오는 두 번째 줄(표·링크·이미지·영상) */
+/* 선택한 것(표·링크·이미지·영상)에 맞춰 나오는 두 번째 줄 */
 .rich__context {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  padding: 6px 8px;
+  padding: 6px 0 8px;
   border-top: 1px dashed var(--line);
-  background: color-mix(in srgb, var(--accent) 5%, var(--paper));
   font-size: var(--step--1);
 }
 
@@ -132,41 +132,27 @@
   padding: 4px 8px;
 }
 
-/* 책상 위의 종이 */
-.rich__canvas {
-  padding: clamp(8px, 3vw, 28px);
-  background: var(--desk);
-}
-
+/* 본문 */
 .rich__content {
-  max-width: 48rem;
-  min-height: 60vh;
-  margin: 0 auto;
-  padding: clamp(20px, 5vw, 56px) clamp(16px, 6vw, 64px);
-  background: var(--paper);
-  border-radius: 2px;
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 0.08),
-    0 8px 24px rgb(0 0 0 / 0.06);
+  min-height: 55vh;
+  padding: 26px 0 36px;
   outline: none;
   overflow-wrap: anywhere;
 }
 
-.rich__content:focus-visible {
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent),
-    0 8px 24px rgb(0 0 0 / 0.06);
+.rich__content.md {
+  max-width: none;
 }
 
 .rich--readonly .rich__content {
-  background: color-mix(in srgb, var(--ink) 3%, var(--paper));
+  opacity: 0.7;
 }
 
 .rich__content p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
   height: 0;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 85%, var(--paper));
   pointer-events: none;
 }
 
@@ -250,6 +236,54 @@
   white-space: nowrap;
 }
 
+/* 할 일 목록(체크 상자를 눌러 바로 표시를 바꾼다) */
+.rich__content ul[data-type='taskList'] {
+  padding-left: 0.15em;
+  list-style: none;
+}
+
+.rich__content ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55em;
+}
+
+.rich__content ul[data-type='taskList'] li > label {
+  flex: none;
+  margin-top: 0.3em;
+  user-select: none;
+}
+
+.rich__content ul[data-type='taskList'] li > label input {
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.rich__content ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 일반 항목과 섞인 할 일(보기만, 표시는 Markdown 탭에서 바꾼다) */
+.rich__content li[data-task] {
+  position: relative;
+  list-style: none;
+}
+
+.rich__content li[data-task]::before {
+  content: '☐';
+  position: absolute;
+  left: -1.4em;
+  color: var(--muted);
+}
+
+.rich__content li[data-task='x']::before {
+  content: '☑';
+}
+
 /* 표 */
 .rich__content .tableWrapper {
   overflow-x: auto;
@@ -274,7 +308,7 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 16px;
-  padding: 6px 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
   font-size: var(--step--1);
   color: var(--muted);

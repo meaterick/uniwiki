@@ -7,11 +7,11 @@ export const SANITIZE_CONFIG = {
   ALLOWED_TAGS: [
     'a', 'p', 'br', 'strong', 'em', 's', 'del', 'code', 'pre', 'blockquote',
     'ul', 'ol', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr',
-    'table', 'thead', 'tbody', 'tr', 'th', 'td', 'img', 'div', 'span', 'iframe',
+    'table', 'thead', 'tbody', 'tr', 'th', 'td', 'img', 'div', 'span', 'iframe', 'input',
   ],
   ALLOWED_ATTR: [
     'href', 'title', 'alt', 'src', 'class', 'id', 'target', 'rel', 'loading', 'decoding',
-    'start', 'allow', 'allowfullscreen', 'referrerpolicy',
+    'start', 'allow', 'allowfullscreen', 'referrerpolicy', 'type', 'checked', 'disabled',
   ],
   ALLOW_DATA_ATTR: false,
   ALLOW_ARIA_ATTR: false,
@@ -27,6 +27,8 @@ function installHooks(DOMPurify) {
       const src = node.getAttribute?.('src') || '';
       if (!src.startsWith(`${YOUTUBE_EMBED_ORIGIN}/embed/`)) node.parentNode?.removeChild(node);
     }
+    // 입력 요소는 할 일 목록의 읽기 전용 체크 상자만 남긴다.
+    if (data.tagName === 'input' && node.getAttribute?.('type') !== 'checkbox') node.parentNode?.removeChild(node);
   });
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
@@ -34,6 +36,12 @@ function installHooks(DOMPurify) {
     }
     if (node.tagName === 'IMG' && !MEDIA_SRC_PATTERN.test(node.getAttribute('src') || '')) {
       node.removeAttribute('src');
+    }
+    if (node.tagName === 'INPUT') {
+      node.setAttribute('disabled', '');
+      for (const name of [...node.getAttributeNames()]) {
+        if (!['type', 'class', 'checked', 'disabled'].includes(name)) node.removeAttribute(name);
+      }
     }
   });
   installed.add(DOMPurify);

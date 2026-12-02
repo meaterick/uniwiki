@@ -7,6 +7,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Code } from '@tiptap/extension-code';
 import { Link } from '@tiptap/extension-link';
 import Image from '@tiptap/extension-image';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { Placeholder } from '@tiptap/extensions';
 import { TableMap } from '@tiptap/pm/tables';
@@ -218,15 +219,26 @@ export const MediaImage = Image.extend({
 }).configure({ inline: true, allowBase64: false });
 
 // Markdown 목록의 촘촘함(항목 사이 빈 줄)과 표시 기호(- * +, . ))를 보존한다.
+// 할 일과 일반 항목이 섞인 목록은 항목에 할 일 표시(task: ' ' 또는 'x')만 남긴다.
 const ListAttributes = Extension.create({
   name: 'listAttributes',
   addGlobalAttributes() {
     return [
       {
-        types: ['bulletList', 'orderedList'],
+        types: ['bulletList', 'orderedList', 'taskList'],
         attributes: {
           tight: { default: true, rendered: false },
           marker: { default: null, rendered: false },
+        },
+      },
+      {
+        types: ['listItem'],
+        attributes: {
+          task: {
+            default: null,
+            parseHTML: (element) => element.getAttribute('data-task'),
+            renderHTML: (attributes) => (attributes.task ? { 'data-task': attributes.task } : {}),
+          },
         },
       },
     ];
@@ -346,6 +358,8 @@ export function createExtensions({ placeholder, onLink }) {
     TableRow,
     TableHeader.extend({ content: 'paragraph' }),
     TableCell.extend({ content: 'paragraph' }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
     Placeholder.configure({ placeholder, includeChildren: false }),
     ListAttributes,
     EditorShortcuts.configure({ onLink }),

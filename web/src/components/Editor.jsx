@@ -1,7 +1,8 @@
-// 편집기 묶음: 문서 편집기(기본, 워드처럼 서식을 바로 보며 쓰기) · Markdown(원문) · 미리보기 · 바뀐 내용.
+// 글쓰기 화면: 맨 위 제목, 그 아래 서식 도구, 본문(서식을 바로 보며 쓰는 편집기).
+// 오른쪽 위에서 편집 · 미리보기 · 바뀐 내용 · Markdown(원문)으로 바꿔 볼 수 있다.
 // 어느 방식으로 써도 저장 형식은 같은 Markdown이고, 미리보기는 문서 보기와 같은 규칙으로 그린다(W-02).
 import { Suspense, lazy, useImperativeHandle, useRef, useState } from 'react';
-import { Eye, FileCode, FilePen, GitCompare } from 'lucide-react';
+import { Eye, FileCode, GitCompare, PenLine } from 'lucide-react';
 import { storage, useDebounced } from '../hooks.js';
 import { MarkdownView } from './MarkdownView.jsx';
 import { DiffView } from './DiffView.jsx';
@@ -12,23 +13,35 @@ import { ACCEPTED_IMAGE_TYPES, imageFiles, uploadImage } from './upload.js';
 const RichEditor = lazy(() => import('./rich/RichEditor.jsx'));
 const MODE_KEY = 'uniwiki:editor-mode';
 const MODES = [
-  { id: 'rich', label: '편집기', icon: FilePen },
-  { id: 'markdown', label: 'Markdown', icon: FileCode },
+  { id: 'rich', label: '편집', icon: PenLine },
   { id: 'preview', label: '미리보기', icon: Eye },
   { id: 'diff', label: '바뀐 내용', icon: GitCompare },
+  { id: 'markdown', label: 'Markdown', icon: FileCode },
 ];
 
 /**
- * @param ref  { flush(): string } — 저장 직전에 불러 마지막 입력까지 반영된 Markdown을 받는다.
+ * @param ref  { flush(): string, focus(): void } — 저장 직전에 flush로 마지막 입력까지 반영된 Markdown을 받는다.
  * @param baseMarkdown  '바뀐 내용'에서 비교할 원래 내용
+ * @param title  맨 위 제목(새 문서는 입력 칸, 편집은 문서 제목)
+ * @param meta  제목 위 왼쪽 줄(문서 종류, 고치는 버전 등)
  */
-export function Editor({ ref, value, onChange, universitySlug, error, disabled, baseMarkdown = '' }) {
+export function Editor({ ref, value, onChange, universitySlug, error, disabled, baseMarkdown = '', title = null, meta = null }) {
   const [mode, setMode] = useState(() => (storage.get(MODE_KEY) === 'markdown' ? 'markdown' : 'rich'));
   const richRef = useRef(null);
   const valueRef = useRef(value);
   valueRef.current = value;
 
-  useImperativeHandle(ref, () => ({ flush: () => (richRef.current ? richRef.current.flush() : valueRef.current) }), []);
+  useImperativeHandle(
+    ref,
+    () => ({
+      flush: () => (richRef.current ? richRef.current.flush() : valueRef.current),
+      focus: () => {
+        if (richRef.current) richRef.current.focus();
+        else document.getElementById('editor-input')?.focus();
+      },
+    }),
+    [],
+  );
 
   function switchMode(next) {
     if (next === mode) return;
@@ -38,23 +51,28 @@ export function Editor({ ref, value, onChange, universitySlug, error, disabled, 
   }
 
   return (
-    <div className="editor">
-      <div className="tabs editor__modes" role="tablist" aria-label="편집 방식">
-        {MODES.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`editor-tab-${id}`}
-            aria-selected={mode === id}
-            aria-controls="editor-panel"
-            onClick={() => switchMode(id)}
-          >
-            <Icon size={16} aria-hidden="true" /> {label}
-          </button>
-        ))}
+    <div className="write">
+      <div className="write__top">
+        <div className="write__meta">{meta}</div>
+        <div className="write__views" role="tablist" aria-label="보기">
+          {MODES.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`editor-tab-${id}`}
+              aria-selected={mode === id}
+              aria-controls="editor-panel"
+              onClick={() => switchMode(id)}
+            >
+              <Icon size={15} aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
       </div>
-      <div id="editor-panel" role="tabpanel" aria-labelledby={`editor-tab-${mode}`}>
+      {title}
+      <div id="editor-panel" role="tabpanel" aria-labelledby={`editor-tab-${mode}`} className="write__panel">
         {mode === 'rich' && (
           <Suspense fallback={<div className="rich rich--loading">편집기를 불러오는 중…</div>}>
             <RichEditor handleRef={richRef} value={value} onChange={onChange} universitySlug={universitySlug} disabled={disabled} />
@@ -64,12 +82,12 @@ export function Editor({ ref, value, onChange, universitySlug, error, disabled, 
           <MarkdownSourceEditor value={value} onChange={onChange} universitySlug={universitySlug} error={error} disabled={disabled} />
         )}
         {mode === 'preview' && (
-          <div className="sheet editor__preview-full" aria-label="미리보기">
+          <div className="write__view" aria-label="미리보기">
             {value.trim() ? <MarkdownView markdown={value} universitySlug={universitySlug} /> : <p className="field__hint">아직 쓴 내용이 없어요.</p>}
           </div>
         )}
         {mode === 'diff' && (
-          <div className="sheet editor__preview-full">
+          <div className="write__view">
             <DiffView oldText={baseMarkdown} newText={value} oldLabel="편집 전" newLabel="지금 편집" />
           </div>
         )}
@@ -166,6 +184,7 @@ function MarkdownSourceEditor({ value, onChange, universitySlug, error, disabled
   return (
     <div className="editor__source">
       <div className="editor__toolbar" role="toolbar" aria-label="Markdown 서식">
+        <span className="editor__toolbar-note">원문(Markdown)을 직접 고쳐요.</span>
         {tools.map((tool) => (
           <button key={tool.label} type="button" className="btn btn--quiet" onClick={tool.run} disabled={disabled}>
             {tool.label}
@@ -218,7 +237,7 @@ function MarkdownSourceEditor({ value, onChange, universitySlug, error, disabled
             disabled={disabled}
           />
         </div>
-        <div className="sheet editor__preview" aria-label="미리보기">
+        <div className="editor__preview" aria-label="미리보기">
           {preview.trim() ? <MarkdownView markdown={preview} universitySlug={universitySlug} /> : <p className="field__hint">미리보기가 여기에 나타납니다.</p>}
         </div>
       </div>

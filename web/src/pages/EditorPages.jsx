@@ -135,6 +135,50 @@ function SaveBar({ summary, onSummary, onSave, onCancel, busy, disabled, fieldEr
   );
 }
 
+/** 글쓰기 화면 맨 위의 큰 제목 칸. Enter를 누르면 본문으로 넘어간다. */
+function TitleField({ value, onChange, error, slug, onEnter }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    // 긴 제목은 줄을 바꿔 다 보이게 한다.
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <div className="write__head">
+      <label htmlFor="title" className="visually-hidden">
+        문서 제목
+      </label>
+      <textarea
+        id="title"
+        ref={ref}
+        className="write__title"
+        rows={1}
+        value={value}
+        maxLength={LIMITS.TITLE_MAX}
+        placeholder="제목"
+        onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, ' '))}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+            event.preventDefault();
+            onEnter?.();
+          }
+        }}
+        aria-invalid={Boolean(error)}
+        aria-describedby="title-hint"
+      />
+      <p className="write__url" id="title-hint">
+        <span className="doc-url-preview">
+          {window.location.host}/u/{slug}/w/{normalizeTitle(value) || '제목'}
+        </span>{' '}
+        · 주소는 제목으로 자동으로 정해지고, 제목은 만든 뒤 바꿀 수 없어요.
+      </p>
+      <FieldError message={error} />
+    </div>
+  );
+}
+
 function LoginOrVerify({ university }) {
   const { user } = useAuth();
   const location = useLocation();
@@ -241,9 +285,7 @@ export function NewDocumentPage() {
     <div style={themeStyle(u)}>
       <UniversityStrip university={u} />
       <div className="container stack" style={{ marginTop: 24 }}>
-        <div className="page-head" style={{ margin: 0 }}>
-          <h1>새 문서 만들기</h1>
-        </div>
+        <h1 className="visually-hidden">새 문서 만들기</h1>
         {draft.offer && (
           <div className="notice">
             <p>{timeAgo(draft.offer.savedAt)}에 쓰다 만 문서가 이 브라우저에 있습니다.</p>
@@ -267,43 +309,6 @@ export function NewDocumentPage() {
             </div>
           </div>
         )}
-        <div className="grid-2">
-          <div className="field" style={{ margin: 0 }}>
-            <label htmlFor="title">문서 제목</label>
-            <input
-              id="title"
-              className="input"
-              value={title}
-              maxLength={LIMITS.TITLE_MAX}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="예: 중앙도서관"
-              aria-invalid={Boolean(errors.title)}
-              aria-describedby="title-hint"
-            />
-            <p className="field__hint" id="title-hint">
-              제목은 만든 뒤 바꿀 수 없어요. / ? # % 같은 기호는 쓸 수 없습니다.
-              <br />
-              문서 주소는 제목으로 자동으로 만들어져요:{' '}
-              <span className="doc-url-preview">
-                {window.location.host}/u/{u.slug}/w/{normalizeTitle(title) || '문서 제목'}
-              </span>
-            </p>
-            <FieldError message={errors.title} />
-          </div>
-          <fieldset className="field" style={{ margin: 0, border: 0, padding: 0 }}>
-            <legend className="field__label" style={{ fontWeight: 600, marginBottom: 6 }}>
-              문서 종류
-            </legend>
-            <div className="tabs" role="radiogroup">
-              {['GENERAL', 'PROFESSOR'].map((value) => (
-                <button key={value} type="button" role="radio" aria-checked={type === value} aria-selected={type === value} onClick={() => changeType(value)}>
-                  {DOC_TYPE_LABELS[value]}
-                </button>
-              ))}
-            </div>
-            <FieldError message={errors.type} />
-          </fieldset>
-        </div>
         <Guidelines type={type} />
         {existing && (
           <div className="notice notice--error" role="alert">
@@ -327,6 +332,20 @@ export function NewDocumentPage() {
           baseMarkdown={type === 'PROFESSOR' ? PROFESSOR_TEMPLATE : ''}
           universitySlug={u.slug}
           error={errors.markdown || errors.attachmentIds}
+          meta={
+            <>
+              <span className="write__meta-label">새 문서</span>
+              <div className="write__type" role="radiogroup" aria-label="문서 종류">
+                {['GENERAL', 'PROFESSOR'].map((value) => (
+                  <button key={value} type="button" role="radio" aria-checked={type === value} onClick={() => changeType(value)}>
+                    {DOC_TYPE_LABELS[value]}
+                  </button>
+                ))}
+              </div>
+              <FieldError message={errors.type} />
+            </>
+          }
+          title={<TitleField value={title} onChange={setTitle} error={errors.title} slug={u.slug} onEnter={() => editorRef.current?.focus()} />}
         />
         <SaveBar
           summary={summary}
@@ -445,18 +464,6 @@ export function EditPage() {
     <div style={themeStyle(doc.university)}>
       <UniversityStrip university={doc.university} />
       <div className="container stack" style={{ marginTop: 24 }}>
-        <div className="page-head" style={{ margin: 0 }}>
-          <h1>{doc.title} 편집</h1>
-          <p>
-            {from && from !== doc.revision?.id
-              ? `회원님만 볼 수 있는 r${baseRequest.data?.revision.number}을 고치고 있어요.`
-              : doc.revision
-                ? `현재 공개본 r${doc.revision.number}을 고치고 있어요.`
-                : '아직 공개본이 없는 문서예요.'}{' '}
-            <Link to={path}>문서로 돌아가기</Link>
-          </p>
-        </div>
-
         {filtered && <FilteredNotice result={filtered} />}
 
         {conflict && (
@@ -531,6 +538,24 @@ export function EditPage() {
           baseMarkdown={initialMarkdown}
           universitySlug={doc.university.slug}
           error={errors.markdown || errors.attachmentIds || errors.baseRevisionId}
+          meta={
+            <span>
+              {from && from !== doc.revision?.id
+                ? `회원님만 볼 수 있는 r${baseRequest.data?.revision.number}을 고치고 있어요.`
+                : doc.revision
+                  ? `현재 공개본 r${doc.revision.number}을 고치고 있어요.`
+                  : '아직 공개본이 없는 문서예요.'}{' '}
+              <Link to={path}>문서로 돌아가기</Link>
+            </span>
+          }
+          title={
+            <div className="write__head">
+              <h1 className="write__title write__title--static">
+                {doc.title}
+                <span className="visually-hidden"> 편집</span>
+              </h1>
+            </div>
+          }
         />
         <SaveBar
           summary={form.summary}

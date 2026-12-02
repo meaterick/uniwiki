@@ -17,23 +17,22 @@ import {
   Code,
   ExternalLink,
   FileText,
-  ImagePlus,
+  Image,
   Italic,
   Link,
   List,
+  ListChecks,
   ListOrdered,
-  Minus,
   Pencil,
-  Redo2,
-  SquareCode,
+  SeparatorHorizontal,
   SquarePlay,
+  SquareTerminal,
   Strikethrough,
   Table,
   TableColumnsSplit,
   TableRowsSplit,
   TextQuote,
   Trash2,
-  Undo2,
   Unlink,
 } from 'lucide-react';
 import { LIMITS, documentPath, parseVideoUrl } from '@uniwiki/shared';
@@ -47,21 +46,15 @@ import '../../styles/rich-editor.css';
 const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
 const EMIT_DELAY_MS = 250;
 
-const BLOCK_STYLES = [
-  { value: 'paragraph', label: '본문' },
-  { value: 'h2', label: '큰 제목' },
-  { value: 'h3', label: '중간 제목' },
-  { value: 'h4', label: '작은 제목' },
-];
-const OTHER_BLOCKS = { h1: '가장 큰 제목', h5: '제목 5', h6: '제목 6', code: '코드 블록' };
+// Markdown으로 쓴 글을 붙여 넣으면 서식으로 바꿔 넣는다(서식이 든 HTML을 붙여 넣을 때는 그 서식을 쓴다).
+const MARKDOWN_HINT =
+  /(^|\n)[ \t]{0,3}(#{1,6}[ \t]|[-*+][ \t]|\d{1,9}[.)][ \t]|>[ \t]?|```|~~~|\|.*\|)|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|`[^`\n]+`|!?\[[^\]\n]+\]\([^)\s]+\)|\[\[[^\]\n]+\]\]/;
+const RICH_HTML = /<(p|h[1-6]|ul|ol|li|table|blockquote|img|pre|strong|em|b|i|a)\b/i;
 
 function selectUi({ editor }) {
   if (!editor) return null;
   const { selection } = editor.state;
   const selected = selection instanceof NodeSelection ? selection.node : null;
-  let block = 'paragraph';
-  if (editor.isActive('codeBlock')) block = 'code';
-  for (let level = 1; level <= 6; level++) if (editor.isActive('heading', { level })) block = `h${level}`;
   const inTable = isInTableCell(editor);
   return {
     editable: editor.isEditable,
@@ -69,18 +62,18 @@ function selectUi({ editor }) {
     italic: editor.isActive('italic'),
     strike: editor.isActive('strike'),
     code: editor.isActive('code'),
+    h2: editor.isActive('heading', { level: 2 }),
+    h3: editor.isActive('heading', { level: 3 }),
+    blockquote: editor.isActive('blockquote'),
     bulletList: editor.isActive('bulletList'),
     orderedList: editor.isActive('orderedList'),
-    blockquote: editor.isActive('blockquote'),
+    taskList: editor.isActive('taskList'),
     codeBlock: editor.isActive('codeBlock'),
-    block,
     link: editor.isActive('link') ? (editor.getAttributes('link').href ?? '') : null,
     inTable,
     align: inTable ? columnAlign(editor.state) : null,
     selectedType: selected?.type.name ?? null,
     selectedAttrs: selected ? { ...selected.attrs } : null,
-    canUndo: editor.can().undo(),
-    canRedo: editor.can().redo(),
   };
 }
 
@@ -89,20 +82,21 @@ function insertVideo(chain, url) {
   chain.insertContent([{ type: 'videoEmbed', attrs: { url } }, { type: 'paragraph' }]).run();
 }
 
-function ToolButton({ icon: Icon, label, shortcut, active, disabled, onClick, text }) {
+function ToolButton({ icon: Icon, glyph, label, shortcut, active, disabled, onClick, text }) {
   return (
     <button
       type="button"
-      className={`rich-tool${text ? ' rich-tool--text' : ''}`}
+      className={`rich-tool${text ? ' rich-tool--text' : ''}${glyph ? ' rich-tool--glyph' : ''}`}
       aria-label={label}
-      title={shortcut ? `${label} (${shortcut})` : label}
+      title={shortcut ? `${label} · ${shortcut}` : label}
       aria-pressed={active === undefined ? undefined : Boolean(active)}
       disabled={disabled}
-      // 버튼을 눌러도 편집기의 선택 영역이 풀리지 않게 한다.
+      // 버튼을 눌러도 편집기의 선택 영역과 커서 서식이 풀리지 않게 한다.
+      // (굵게를 누르고 바로 입력하면 그 글자가 굵게 들어간다)
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
     >
-      <Icon size={18} strokeWidth={2} aria-hidden="true" />
+      {glyph ? <span aria-hidden="true">{glyph}</span> : <Icon size={19} strokeWidth={1.9} aria-hidden="true" />}
       {text ? <span>{text}</span> : null}
     </button>
   );
@@ -134,7 +128,7 @@ export default function RichEditor({ value, onChange, universitySlug, disabled, 
   const extensions = useMemo(
     () =>
       createExtensions({
-        placeholder: '여기에 내용을 쓰세요. 제목·목록·표·이미지는 위 도구 모음에서 넣을 수 있어요.',
+        placeholder: '내용을 입력하세요 — Markdown 문법도 바로 적용돼요.',
         onLink: () => openLinkRef.current(),
       }),
     [],
@@ -274,6 +268,13 @@ export default function RichEditor({ value, onChange, universitySlug, disabled, 
       insertVideo(editorRef.current.chain().focus(), trimmed);
       return true;
     }
+    if (text && !editorRef.current?.isActive('codeBlock') && !RICH_HTML.test(html) && MARKDOWN_HINT.test(text)) {
+      event.preventDefault();
+      const blocks = markdownToDoc(text).doc.content ?? [];
+      const content = blocks.length === 1 && blocks[0].type === 'paragraph' ? (blocks[0].content ?? []) : blocks;
+      if (content.length) editorRef.current.chain().focus().insertContent(content).run();
+      return true;
+    }
     return false;
   };
 
@@ -379,58 +380,48 @@ export default function RichEditor({ value, onChange, universitySlug, disabled, 
   const run = (fn) => () => fn(editor.chain().focus()).run();
   const readOnly = !ui.editable;
 
-  function changeBlock(event) {
-    const next = event.target.value;
-    if (next === 'paragraph') editor.chain().focus().setParagraph().run();
-    else if (/^h[1-6]$/.test(next)) editor.chain().focus().setHeading({ level: Number(next.slice(1)) }).run();
-  }
-
   const overLimit = stats.length > LIMITS.MARKDOWN_MAX;
 
   return (
     <div className={`rich${readOnly ? ' rich--readonly' : ''}`}>
       <div className="rich__bars">
         <div className="rich__toolbar" role="toolbar" aria-label="서식 도구" aria-controls="rich-editor-content">
-          <ToolButton icon={Undo2} label="실행 취소" shortcut={`${MOD}+Z`} disabled={readOnly || !ui.canUndo} onClick={run((c) => c.undo())} />
-          <ToolButton icon={Redo2} label="다시 실행" shortcut={`${MOD}+Shift+Z`} disabled={readOnly || !ui.canRedo} onClick={run((c) => c.redo())} />
-          <Separator />
-          <select className="rich-select" aria-label="문단 모양" value={ui.block} onChange={changeBlock} disabled={readOnly}>
-            {BLOCK_STYLES.map((style) => (
-              <option key={style.value} value={style.value}>
-                {style.label}
-              </option>
-            ))}
-            {OTHER_BLOCKS[ui.block] ? <option value={ui.block}>{OTHER_BLOCKS[ui.block]}</option> : null}
-          </select>
-          <Separator />
           <ToolButton icon={Bold} label="굵게" shortcut={`${MOD}+B`} active={ui.bold} disabled={readOnly} onClick={run((c) => c.toggleBold())} />
           <ToolButton icon={Italic} label="기울임" shortcut={`${MOD}+I`} active={ui.italic} disabled={readOnly} onClick={run((c) => c.toggleItalic())} />
           <ToolButton icon={Strikethrough} label="취소선" shortcut={`${MOD}+Shift+S`} active={ui.strike} disabled={readOnly} onClick={run((c) => c.toggleStrike())} />
-          <ToolButton icon={Code} label="코드 글자" shortcut={`${MOD}+E`} active={ui.code} disabled={readOnly} onClick={run((c) => c.toggleCode())} />
           <Separator />
-          <ToolButton icon={List} label="글머리 목록" shortcut={`${MOD}+Shift+8`} active={ui.bulletList} disabled={readOnly} onClick={run((c) => c.toggleBulletList())} />
-          <ToolButton icon={ListOrdered} label="번호 목록" shortcut={`${MOD}+Shift+7`} active={ui.orderedList} disabled={readOnly} onClick={run((c) => c.toggleOrderedList())} />
-          <ToolButton icon={TextQuote} label="인용" shortcut={`${MOD}+Shift+B`} active={ui.blockquote} disabled={readOnly} onClick={run((c) => c.toggleBlockquote())} />
-          <ToolButton icon={SquareCode} label="코드 블록" shortcut={`${MOD}+Alt+C`} active={ui.codeBlock} disabled={readOnly} onClick={run((c) => c.toggleCodeBlock())} />
-          <ToolButton icon={Minus} label="구분선" disabled={readOnly} onClick={run((c) => c.setHorizontalRule())} />
+          <ToolButton glyph="H2" label="큰 제목" shortcut="## 입력" active={ui.h2} disabled={readOnly} onClick={run((c) => c.toggleHeading({ level: 2 }))} />
+          <ToolButton glyph="H3" label="중간 제목" shortcut="### 입력" active={ui.h3} disabled={readOnly} onClick={run((c) => c.toggleHeading({ level: 3 }))} />
+          <ToolButton icon={TextQuote} label="인용" shortcut="> 입력" active={ui.blockquote} disabled={readOnly} onClick={run((c) => c.toggleBlockquote())} />
+          <Separator />
+          <ToolButton icon={List} label="글머리 목록" shortcut="- 입력" active={ui.bulletList} disabled={readOnly} onClick={run((c) => c.toggleBulletList())} />
+          <ToolButton icon={ListOrdered} label="번호 목록" shortcut="1. 입력" active={ui.orderedList} disabled={readOnly} onClick={run((c) => c.toggleOrderedList())} />
+          <ToolButton icon={ListChecks} label="할 일 목록" shortcut="[ ] 입력" active={ui.taskList} disabled={readOnly} onClick={run((c) => c.toggleTaskList())} />
           <Separator />
           <ToolButton icon={Link} label="링크" shortcut={`${MOD}+K`} active={ui.link !== null} disabled={readOnly} onClick={() => openLinkRef.current('link')} />
-          <ToolButton icon={BookOpen} label="문서 링크" text="문서 링크" disabled={readOnly} onClick={() => openLinkRef.current('doc')} />
+          <ToolButton icon={BookOpen} label="문서 링크" shortcut="[[문서 제목]] 입력" disabled={readOnly} onClick={() => openLinkRef.current('doc')} />
           <ToolButton
-            icon={ImagePlus}
+            icon={Image}
             label={uploading ? `이미지 올리는 중(${uploading})` : '이미지'}
-            text={uploading ? `올리는 중(${uploading})…` : '이미지'}
+            shortcut="붙여넣기·끌어놓기도 돼요"
             disabled={readOnly}
             onClick={() => fileRef.current?.click()}
           />
+          <ToolButton icon={SquarePlay} label="YouTube 영상" disabled={readOnly} onClick={() => setVideoDialog({ url: '', editing: false })} />
+          <ToolButton icon={Code} label="코드" shortcut={`${MOD}+E`} active={ui.code} disabled={readOnly} onClick={run((c) => c.toggleCode())} />
+          <ToolButton icon={SquareTerminal} label="코드 블록" shortcut="``` 입력" active={ui.codeBlock} disabled={readOnly} onClick={run((c) => c.toggleCodeBlock())} />
           <ToolButton
             icon={Table}
             label="표 넣기"
-            text="표"
             disabled={readOnly || ui.inTable}
             onClick={run((c) => c.insertTable({ rows: 3, cols: 3, withHeaderRow: true }))}
           />
-          <ToolButton icon={SquarePlay} label="YouTube 영상" text="영상" disabled={readOnly} onClick={() => setVideoDialog({ url: '', editing: false })} />
+          <ToolButton icon={SeparatorHorizontal} label="구분선" shortcut="--- 입력" disabled={readOnly} onClick={run((c) => c.setHorizontalRule())} />
+          {uploading ? (
+            <span className="rich__uploading" role="status">
+              이미지 올리는 중({uploading})…
+            </span>
+          ) : null}
           <input
             ref={fileRef}
             type="file"
@@ -453,9 +444,7 @@ export default function RichEditor({ value, onChange, universitySlug, disabled, 
         />
       </div>
 
-      <div className="rich__canvas">
-        <EditorContent editor={editor} />
-      </div>
+      <EditorContent editor={editor} />
 
       <div className="rich__status" aria-live="polite">
         <span>
@@ -470,7 +459,7 @@ export default function RichEditor({ value, onChange, universitySlug, disabled, 
         <span className="rich__hint">
           {ui.inTable
             ? '표: Tab은 다음 칸, Enter는 아래 칸으로 이동해요. 칸 안에서는 줄을 바꿀 수 없어요.'
-            : `${MOD}+S 저장 · ${MOD}+K 링크 · '# ' 제목, '- ' 목록, [[문서 제목]] 문서 링크`}
+            : `**굵게** · ## 제목 · - 목록 · [ ] 할 일 · [[문서]]처럼 써도 바로 서식이 돼요 · ${MOD}+S 저장`}
         </span>
       </div>
       {uploadError && (

@@ -143,6 +143,10 @@ const EXAMPLE = `## 이용 시간
 
 > 좌석 예약은 앱에서 합니다.
 
+## 개강 전 할 일
+- [x] 수강 신청
+- [ ] 학생증 발급
+
 https://www.youtube.com/watch?v=dQw4w9WgXcQ`;
 
 export function MarkdownHelpPage() {
@@ -172,7 +176,15 @@ export function MarkdownHelpPage() {
             편집기에서는 &lsquo;문서 링크&rsquo; 버튼을 쓰거나, 링크를 넣을 때 주소를 비워 두면 자동으로 만들어집니다.
           </li>
           <li>링크 주소에는 한글을 그대로 쓸 수 있어요. 예: https://ko.wikipedia.org/wiki/대학교</li>
-          <li>편집기 단축키: Ctrl(⌘)+S 저장, Ctrl+K 링크, Ctrl+B 굵게, Ctrl+I 기울임. 줄 맨 앞에 <code># </code>을 쓰면 제목, <code>- </code>는 목록이 됩니다.</li>
+          <li>
+            <code>- [ ] 할 일</code>, <code>- [x] 한 일</code>은 할 일 목록(체크 상자)이 됩니다. 편집기에서는 &lsquo;할 일 목록&rsquo; 버튼을 누르고
+            체크 상자를 눌러 표시해요.
+          </li>
+          <li>
+            편집기에서는 굵게 버튼을 누르고 입력하면 글자가 바로 굵게 들어가요. <code>**굵게**</code>, <code>## 제목</code>, <code>- 목록</code>,{' '}
+            <code>[ ] 할 일</code>처럼 Markdown으로 쳐도 바로 서식이 되고, Markdown 글을 붙여 넣어도 서식으로 바뀝니다. 단축키: Ctrl(⌘)+S 저장,
+            Ctrl+K 링크, Ctrl+B 굵게, Ctrl+I 기울임.
+          </li>
           <li>이미지는 편집기의 &lsquo;이미지&rsquo; 버튼, 붙여넣기, 끌어놓기로 올립니다. 서버가 크기를 줄이고 사진 속 위치 정보 같은 메타데이터를 지웁니다. 다른 사이트의 이미지 주소는 링크로만 보입니다.</li>
           <li>YouTube 영상 주소를 한 줄에 단독으로 쓰면 영상 플레이어가 됩니다. 다른 영상 서비스 주소는 링크로 보입니다.</li>
           <li>HTML 태그는 쓸 수 없고 글자 그대로 보입니다.</li>
